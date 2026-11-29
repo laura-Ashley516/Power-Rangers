@@ -5,9 +5,9 @@ Runs in a browser on the client's iPad (Bluefy, for Bluetooth) or a laptop (Chro
 **Run it:** see [docs/run-and-test.md](../docs/run-and-test.md). Short version, from this folder:
 
 ```bash
-python3 -m http.server 8000
+npm start
 ```
-then open http://localhost:8000 (add `?nosw` while developing so old files are not cached).
+Open http://127.0.0.1:8001/?nosw. Keep the server running and refresh after editing or pulling app files.
 
 **Test it:** `node tests/run.js` (rules, 38 voice sentences, backup lines, Bluetooth protocol against the demo device).
 

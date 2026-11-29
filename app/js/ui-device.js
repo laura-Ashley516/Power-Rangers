@@ -119,6 +119,7 @@ async function runSync(out) {
   }
   try {
     const info = await link.hello(); // also refreshes counts and the packet size
+    console.info('[SYNC] Audio transfer mode:', link.noteBatches ? 'NOTE_BATCH' : 'NOTE_GET', '| Device:', info.name, '| Protocol:', info.version);
     await link.setTime();
     out.textContent = useWifi() ? t('Syncing over Wi-Fi… please keep this screen open.') : t('Syncing… please keep this screen open and the device close by.');
 
@@ -186,6 +187,7 @@ async function runSync(out) {
       renderVoiceView();
     }
   } catch (err) {
+    console.error('Planner sync failed:', err);
     out.textContent = t('Sync stopped: {error} Nothing was lost; try again.', { error: err.message });
   }
 }

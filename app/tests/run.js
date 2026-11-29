@@ -213,6 +213,7 @@ vs.shownWeek = W1;
 vs.library.push({ id: 'lib-cb', name: 'Clean Bathroom', energy: 'green', duration: 30 });
 vs.schedule.Sunday.Evening.push({ id: 'cbv', activityId: 'lib-cb', name: 'Clean Bathroom', energy: 'green', fixed: false });
 const say = (text) => { for (const x of parse(text, { library: vs.library, schedule: vs.schedule, now: NOW })) { const res = x.ok && applyChange(vs, x.change); if (res?.ok) vs = res.state; else return x.reason || res?.message; } return 'ok'; };
+check('a null recurring-activity list makes an empty week', names(weekFromSeries(null), 'Monday', 'Morning').length === 0);
 const nextWk = () => weekFromSeries(vs.series);
 check('voice: "Make clean bathroom a weekly task on Sunday evening"', say('Make clean bathroom a weekly task on Sunday evening') === 'ok' && names(nextWk(), 'Sunday', 'Evening').join() === 'Clean Bathroom' && names(vs.schedule, 'Sunday', 'Evening').filter((n) => n === 'Clean Bathroom').length === 1);
 check('voice: "Add walk and small groceries every Friday afternoon"', say('Add walk and small groceries every Friday afternoon') === 'ok' && names(nextWk(), 'Friday', 'Afternoon').includes('Walk + small groceries'));

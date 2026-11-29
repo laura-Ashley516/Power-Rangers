@@ -374,8 +374,8 @@ export class DeviceLink {
   }
 
   async getNoteInBatches(id, onProgress) {
-    const batchSize = 8;
-    let batchPauseMs = 350;
+    let batchSize = 32;
+    let batchPauseMs = 50;
     const parts = [];
     let total, chunks;
     for (let first = 0; chunks === undefined || first < chunks;) {
@@ -420,11 +420,16 @@ export class DeviceLink {
           for (const part of received) for (const byte of part) sum = (sum + byte) & 0xffff;
           if (sum !== expectedSum) throw new Error('Batch checksum did not match.');
           batch = received;
+          // A recovery pause protects retries only. Once a batch arrives intact,
+          // continue at the normal pace for the smaller reliable batch size.
+          batchPauseMs = 50;
           break;
         } catch (error) {
           const message = `Note ${id}, batch starting at chunk ${first + 1}, attempt ${attempt}, ${stage} (${receivedCount} chunks received): ${error.message}`;
           if (attempt === 3 || !this.t.connected) throw new Error(message, { cause: error });
           console.warn('[AUDIO]', message);
+          // Retry the same offset with less work per request on a lossy connection.
+          batchSize = Math.max(8, Math.floor(batchSize / 2));
           batchPauseMs = 500;
           await sleep(1000 * attempt);
         }

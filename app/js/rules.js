@@ -108,9 +108,9 @@ function moveSeries(next, sid, day, period) {
 }
 
 // A week that was never opened: its weekly activities, each in its usual place.
-export function weekFromSeries(series = {}) {
+export function weekFromSeries(series) {
   const s = emptySchedule();
-  Object.entries(series).forEach(([sid, x]) => {
+  Object.entries(series ?? {}).forEach(([sid, x]) => {
     if (s[x.day]?.[x.period]) s[x.day][x.period].push({ ...clone(x.item), id: uid(), seriesId: sid, fixed: true });
   });
   return s;

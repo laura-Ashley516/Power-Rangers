@@ -81,7 +81,7 @@ Used by the ESP32-C5 touch-screen sketch (`firmware/C5_Planner_Integration`), wh
 ```
 dev → HELLO|1|<deviceName>|<scheduleCount>|<notesCount>|<payload>|NOTE_BATCH   (7th field: comma-separated features)
 
-app → NOTE_BATCH|<id>|<firstChunk>|<count>          (count 1–32; the app asks 8 at a time)
+app → NOTE_BATCH|<id>|<firstChunk>|<count>          (count 1–32; the app starts with 32 and halves a failed batch down to 8)
 dev → DATA_START|<id>|<bytes>|<chunks>                (the whole note's size and chunk count, every batch)
 dev → D|<seq>|<base64>                                (seq = firstChunk … firstChunk+count−1, absolute)
 dev → DATA_BATCH_END|<id>|<firstChunk>|<sum16>        (sum of this batch's raw bytes, modulo 65536)
