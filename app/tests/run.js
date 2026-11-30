@@ -487,5 +487,20 @@ const got2 = await small.getNote(n2[0].id);
 check('compressed note arrives complete with 20-byte packets', got2.length === packed.byteLength && Buffer.from(got2).equals(Buffer.from(packed)));
 FakeTransport.payload = 180;
 
+
+console.log('\nSecrets stay on this iPad');
+{
+  const { packState, unpackState, withoutSecrets } = await import('../js/store.js');
+  const here = fresh();
+  here.settings.wifi = { broker: 'relay.example.test', username: 'pwr-app', password: 'test-only-secret', code: 'ABCD-EFGH-JKLM' };
+  save(here);
+  const copy = await packState(here);
+  const text = Buffer.from(await new Response(new Blob([copy]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).toString();
+  check('device copy has no relay password and no pairing code', !text.includes('test-only-secret') && !text.includes('ABCD-EFGH-JKLM'));
+  check('backup file state has no relay password and no pairing code', !JSON.stringify(withoutSecrets(here)).match(/test-only-secret|ABCD-EFGH-JKLM/));
+  const back = await unpackState(copy);
+  check('after a restore, this iPad keeps its own Wi-Fi setup', back.settings.wifi.password === 'test-only-secret' && back.settings.wifi.code === 'ABCD-EFGH-JKLM' && back.settings.wifi.broker === 'relay.example.test');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

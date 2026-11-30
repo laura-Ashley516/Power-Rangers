@@ -362,8 +362,30 @@ export function backupSig(state) {
 // ---------- The planner as compact bytes (v3: the automatic copy kept on the device) ----------
 // gzip of the JSON (typically 5–30 KB). CompressionStream exists in Safari 16.4+, Chrome and Node 18+.
 async function streamBytes(stream) { return new Uint8Array(await new Response(stream).arrayBuffer()); }
+// The relay password and the pairing code stay on this iPad only: never in a backup file (it can be emailed or
+// shared) nor in the copy kept on the device. After a restore, this iPad's own Wi-Fi setup is kept (Nov 30 2026).
+export function withoutSecrets(state) {
+  const wifi = state?.settings?.wifi;
+  if (!wifi) return state;
+  return { ...state, settings: { ...state.settings, wifi: { ...wifi, password: '', code: '' } } };
+}
+function keepSecrets(restored) {
+  if (!restored?.settings) return restored;
+  let here = null;
+  try { here = load()?.settings?.wifi; } catch (e) { /* nothing saved here yet */ }
+  const wifi = restored.settings.wifi || {};
+  restored.settings.wifi = {
+    ...wifi,
+    broker: wifi.broker || here?.broker || '',
+    username: wifi.username || here?.username || '',
+    password: here?.password || '',
+    code: here?.code || '',
+  };
+  return restored;
+}
+
 export async function packState(state) {
-  const json = new TextEncoder().encode(JSON.stringify({ app: 'pwr-planner', savedAt: Date.now(), state }));
+  const json = new TextEncoder().encode(JSON.stringify({ app: 'pwr-planner', savedAt: Date.now(), state: withoutSecrets(state) }));
   return streamBytes(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip')));
 }
 export async function unpackState(bytes) {
@@ -371,13 +393,13 @@ export async function unpackState(bytes) {
   const data = JSON.parse(new TextDecoder().decode(json));
   const state = migrate(data?.state || data);
   if (!state) throw new Error('This file is not a planner backup.');
-  return state;
+  return keepSecrets(state);
 }
 
 // ---------- Backup file ----------
 
 export function exportBackup(state) {
-  const blob = new Blob([JSON.stringify({ app: 'pwr-planner', exportedAt: new Date().toISOString(), state }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: 'pwr-planner', exportedAt: new Date().toISOString(), state: withoutSecrets(state) }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `planner-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -390,7 +412,7 @@ export async function importBackup(file) {
   const data = JSON.parse(await file.text());
   const state = migrate(data?.state || data);
   if (!state) throw new Error('This file is not a planner backup.');
-  return state;
+  return keepSecrets(state);
 }
 
 // What the device should have: this week's lines and quiet times. Compared with the last sync to say
