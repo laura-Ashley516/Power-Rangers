@@ -18,26 +18,48 @@ const DB_NAME = 'pwr-voice';
 const STORE = 'notes';
 let dbPromise = null;
 
+// The iPad closes this storage by itself (screen locked, planner in the background, low memory), and an old
+// connection then fails with "The database connection is closing". So a closed connection is forgotten, the
+// next use opens a new one, and a step that failed that way is tried once more. She never sees it (Nov 30 2026).
 function db() {
   if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
+    const opening = new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const d = req.result;
+        d.onclose = () => { if (dbPromise === opening) dbPromise = null; };
+        d.onversionchange = () => { d.close(); if (dbPromise === opening) dbPromise = null; };
+        resolve(d);
+      };
+      req.onerror = () => { if (dbPromise === opening) dbPromise = null; reject(req.error); };
     });
+    dbPromise = opening;
   }
   return dbPromise;
 }
 
-async function run(mode, fn) {
+// Errors that mean "this connection is gone, open a new one" (Safari: InvalidStateError while closing,
+// UnknownError "Connection to Indexed Database server lost").
+const lostConnection = (e) => ['InvalidStateError', 'UnknownError', 'AbortError', 'TransactionInactiveError'].includes(e?.name)
+  || /closing|connection|lost/i.test(e?.message || '');
+
+async function run(mode, fn, retry = true) {
   const d = await db();
-  return new Promise((resolve, reject) => {
-    const tx = d.transaction(STORE, mode);
-    const result = fn(tx.objectStore(STORE));
-    tx.oncomplete = () => resolve(result?.result ?? result);
-    tx.onerror = () => reject(tx.error);
-  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = d.transaction(STORE, mode); // throws at once if the iPad is closing the connection
+      const result = fn(tx.objectStore(STORE));
+      tx.oncomplete = () => resolve(result?.result ?? result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new DOMException('The storage step was stopped.', 'AbortError'));
+    });
+  } catch (e) {
+    if (!retry || !lostConnection(e)) throw e;
+    if (dbPromise) { try { (await dbPromise).close(); } catch (x) { /* already closed */ } }
+    dbPromise = null;
+    return run(mode, fn, false); // reads and "put" are safe to do twice
+  }
 }
 
 const listeners = new Set();
@@ -49,7 +71,13 @@ export async function allNotes() {
   return (notes || []).sort((a, b) => (b.recordedAt || b.receivedAt) - (a.recordedAt || a.receivedAt));
 }
 export const getNote = (id) => run('readonly', (s) => s.get(id));
-export async function deleteNote(id) { await run('readwrite', (s) => s.delete(id)); changed(); }
+export const hasDeviceNote = async (key) => !!key && (await allNotes()).some((n) => n.deviceKey === key);
+export async function deleteNote(id) {
+  await run('readwrite', (s) => s.delete(id));
+  // A note kept back as "same as this one" is no longer a repeat once this one is gone: it waits for her OK again.
+  for (const n of (await allNotes()).filter((x) => x.repeatOf === id)) await replan(n.id);
+  changed();
+}
 async function updateNote(id, patch) {
   const note = await getNote(id);
   if (!note) return null;
@@ -60,8 +88,10 @@ async function updateNote(id, patch) {
 }
 
 // bytes: ArrayBuffer (stored as-is; Blobs in IndexedDB are unreliable on some iPad browsers)
-export async function saveNote({ source, bytes, mime, recordedAt }) {
-  const note = { id: uid(), source, bytes, mime, recordedAt: recordedAt || Date.now(), receivedAt: Date.now(), status: 'new', transcript: '', results: [] };
+// deviceKey: which recording on the device this is ("id|time|bytes"), so a note copied twice (the device did not
+// hear "delete it" the first time) is kept once.
+export async function saveNote({ source, bytes, mime, recordedAt, deviceKey = null }) {
+  const note = { id: uid(), source, bytes, mime, recordedAt: recordedAt || Date.now(), receivedAt: Date.now(), status: 'new', transcript: '', results: [], deviceKey };
   await run('readwrite', (s) => s.put(note));
   changed();
   return note;
@@ -86,11 +116,16 @@ export function planText(text, { now = new Date() } = {}) {
 }
 
 // Apply the understood part of a plan, as ONE change (one Undo). Returns the results to show.
-export function applyPlan(plan, { noteId = null, heard = '' } = {}) {
+export function applyPlan(plan, { noteId = null, heard = '', noteAt = null, allowRepeat = true } = {}) {
   let state = ctx.state;
   const results = [];
   for (const p of plan) {
     if (!p.ok) { results.push(p); continue; }
+    // Last check at her OK: the same change already done from another note a moment ago is not done twice.
+    if (!allowRepeat && doneRecently(state, p.summary, noteId, noteAt || Date.now())) {
+      results.push({ ok: true, repeat: true, summary: p.summary, message: t('Already done from an earlier voice note, so it was not done twice.') });
+      continue;
+    }
     const r = applyChange(state, p.change);
     if (!r.ok) { results.push({ ok: false, text: p.summary, reason: r.message }); continue; }
     state = r.state;
@@ -98,7 +133,7 @@ export function applyPlan(plan, { noteId = null, heard = '' } = {}) {
       const f = findItem(state.schedule, r.itemId);
       if (f) f.item.voiceNew = true;
     }
-    const entry = { id: uid(), at: Date.now(), noteId, heard, summary: p.summary, message: r.message, warnings: r.warnings, undo: r.undo, undone: false };
+    const entry = { id: uid(), at: Date.now(), noteAt, noteId, heard, summary: p.summary, message: r.message, warnings: r.warnings, undo: r.undo, undone: false };
     state.changeLog = [entry, ...(state.changeLog || [])].slice(0, 50);
     results.push({ ok: true, summary: p.summary, message: r.message, notice: r.notice, warnings: r.warnings, changeId: entry.id });
   }
@@ -124,36 +159,126 @@ const statusFor = (results) => {
   return ok === results.length ? 'applied' : ok ? 'partly' : 'to-sort';
 };
 
-export async function processNote(id) {
-  let note = await getNote(id);
-  if (!note) return null;
-  await updateNote(id, { status: 'transcribing', error: '' });
-  let text;
-  try {
-    // In French the multilingual model of the same size is used (the ".en" models only know English).
-    const fr = ctx.state.settings.lang === 'fr';
-    const model = fr ? ctx.state.settings.speechModel.replace(/\.en$/, '') : ctx.state.settings.speechModel;
-    text = await transcribe(note.bytes, model, fr ? 'french' : null);
-  } catch (e) {
-    return updateNote(id, { status: 'error', error: e.message });
-  }
-  if (!text) return updateNote(id, { status: 'empty', transcript: '' });
-  const readTarget = parseReadCommand(text);
-if (readTarget) {
-  if (readTarget === 'week') readWeekAloud();
-  else readDayAloud(readTarget);
-  return updateNote(id, { status: 'applied', transcript: text, plan: [], results: [] });
+// ---------- repeats: the same thing asked twice ----------
+// She records a note, thinks it did not work, and says it again (on the device or the iPad). The second one must
+// not do it twice. A change counts as a repeat when the same change (same words in the summary, e.g. "Add Medical
+// appointment to Friday morning") was asked or done from another note recorded within 3 hours, or when she said
+// the same sentence. A repeat is kept aside quietly ("Same as an earlier note") with "Do it anyway" (Nov 30 2026).
+export const REPEAT_WINDOW_MS = 3 * 60 * 60 * 1000;
+const same = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const near = (a, b) => Math.abs((a || 0) - (b || 0)) < REPEAT_WINDOW_MS;
+const noteTime = (n) => n.recordedAt || n.receivedAt;
+
+function doneRecently(state, summary, noteId, at) {
+  const key = same(summary);
+  return (state.changeLog || []).some((e) => !e.undone && e.noteId !== noteId && same(e.summary) === key && (near(e.at, at) || near(e.noteAt, at)));
 }
-  // Understood, not applied: it waits for her OK ("confirm").
-  const plan = planText(text, { now: new Date(note.recordedAt || note.receivedAt) });
-  return updateNote(id, { status: plan.some((p) => p.ok) ? 'confirm' : 'to-sort', transcript: text, plan, results: plan.filter((p) => !p.ok) });
+
+// Which earlier note (or change already done) this one repeats. Returns { repeatOf, repeats: [summaries] }.
+async function findRepeats(note, text, plan) {
+  const at = noteTime(note);
+  const others = (await allNotes()).filter((n) => n.id !== note.id && near(noteTime(n), at) && ['confirm', 'applied', 'partly'].includes(n.status));
+  const sameWords = others.find((n) => same(n.transcript) && same(n.transcript) === same(text));
+  if (sameWords) return { repeatOf: sameWords.id, repeats: plan.filter((p) => p.ok).map((p) => p.summary), all: true };
+  const asked = new Map();
+  others.forEach((n) => (n.plan || []).filter((p) => p.ok).forEach((p) => asked.set(same(p.summary), n.id)));
+  const repeats = [];
+  let repeatOf = null;
+  for (const p of plan.filter((x) => x.ok)) {
+    const key = same(p.summary);
+    if (asked.has(key)) { repeats.push(p.summary); repeatOf = repeatOf || asked.get(key); }
+    else if (doneRecently(ctx.state, p.summary, note.id, at)) {
+      repeats.push(p.summary);
+      repeatOf = repeatOf || (ctx.state.changeLog || []).find((e) => !e.undone && same(e.summary) === key)?.noteId || 'done';
+    }
+  }
+  return { repeatOf, repeats, all: false };
+}
+
+// The understood plan, without what repeats another note. A note that only repeats is set aside ("repeat").
+async function planNote(note, text, { allowRepeat = false } = {}) {
+  const plan = planText(text, { now: new Date(noteTime(note)) });
+  const base = { transcript: text, results: plan.filter((p) => !p.ok), repeats: [], repeatOf: null, allowRepeat };
+  if (allowRepeat) return { ...base, status: plan.some((p) => p.ok) ? 'confirm' : 'to-sort', plan };
+  const { repeatOf, repeats, all } = await findRepeats(note, text, plan);
+  const keep = all ? [] : plan.filter((p) => !p.ok || !repeats.includes(p.summary));
+  const nothingNew = !keep.some((p) => p.ok) && (all || repeats.length);
+  if (nothingNew) return { ...base, status: 'repeat', plan: [], results: [], repeats, repeatOf };
+  return { ...base, status: keep.some((p) => p.ok) ? 'confirm' : 'to-sort', plan: keep, results: keep.filter((p) => !p.ok), repeats, repeatOf: repeats.length ? repeatOf : null };
+}
+
+async function replan(id) {
+  const note = await getNote(id);
+  if (!note?.transcript) return note;
+  return updateNote(id, await planNote(note, note.transcript));
+}
+
+// "Do it anyway": she really wants it twice.
+export async function doAnyway(id) {
+  const note = await getNote(id);
+  if (!note?.transcript) return note;
+  return updateNote(id, await planNote(note, note.transcript, { allowRepeat: true }));
+}
+
+// "No" in the voice window: nothing changes and the note stops waiting (it stays in "All notes").
+export const declineNote = (id) => updateNote(id, { status: 'declined', plan: [] });
+
+// ---------- processing: every note, by itself, once ----------
+// Notes being listened to right now on this iPad (the voice window, or the automatic run): never twice at once.
+const working = new Set();
+// The speech model listens to one note at a time (a note from the voice window and one from the device never
+// run together on the iPad).
+let speechTurn = Promise.resolve();
+function oneAtATime(job) {
+  const run = speechTurn.then(job, job);
+  speechTurn = run.catch(() => {});
+  return run;
+}
+const MAX_TRIES = 3;
+// What still needs work: new, cut off half way (the page was closed or the iPad slept), or failed less than
+// 3 times (e.g. the speech model could not download), tried again after a minute.
+const needsWork = (n) => !working.has(n.id) && (n.status === 'new' || n.status === 'transcribing'
+  || (n.status === 'error' && (n.tries || 0) < MAX_TRIES && Date.now() - (n.triedAt || 0) > 60 * 1000));
+export const waitingToProcess = async () => (await allNotes()).filter(needsWork).length;
+
+export async function processNote(id) {
+  if (working.has(id)) return getNote(id); // already being listened to
+  working.add(id);
+  try {
+    const note = await getNote(id);
+    if (!note) return null;
+    await updateNote(id, { status: 'transcribing', error: '', tries: (note.tries || 0) + 1, triedAt: Date.now() });
+    let text;
+    try {
+      // In French the multilingual model of the same size is used (the ".en" models only know English).
+      const fr = ctx.state.settings.lang === 'fr';
+      const model = fr ? ctx.state.settings.speechModel.replace(/\.en$/, '') : ctx.state.settings.speechModel;
+      text = await oneAtATime(() => transcribe(note.bytes, model, fr ? 'french' : null));
+    } catch (e) {
+      return updateNote(id, { status: 'error', error: e.message });
+    }
+    if (!text) return updateNote(id, { status: 'empty', transcript: '' });
+    const readTarget = parseReadCommand(text);
+    if (readTarget) {
+      // "Read my Monday": spoken only if the note is fresh, never out of the blue hours later.
+      if (Date.now() - noteTime(note) < 10 * 60 * 1000) {
+        if (readTarget === 'week') readWeekAloud();
+        else readDayAloud(readTarget);
+      }
+      return updateNote(id, { status: 'applied', transcript: text, plan: [], results: [] });
+    }
+    // Understood, not applied: it waits for her OK ("confirm"), unless it only repeats an earlier note.
+    return updateNote(id, await planNote(note, text));
+  } finally {
+    working.delete(id);
+  }
 }
 
 // Her OK for one note: apply what was understood (one Undo per change in Voice notes).
 export async function confirmNote(id) {
   const note = await getNote(id);
   if (!note || note.status !== 'confirm') return null;
-  const results = applyPlan(note.plan || [], { noteId: id, heard: note.transcript });
+  const results = applyPlan(note.plan || [], { noteId: id, heard: note.transcript, noteAt: noteTime(note), allowRepeat: !!note.allowRepeat });
   return updateNote(id, { status: statusFor(results), results, plan: [] });
 }
 
@@ -166,15 +291,26 @@ export async function confirmAll() {
 }
 export const confirmCount = async () => (await allNotes()).filter((n) => n.status === 'confirm').reduce((k, n) => k + (n.plan || []).filter((p) => p.ok).length, 0);
 
-// Run the pipeline on every note that has not been processed yet, one at a time.
-export async function processWaiting(onEach) {
-  const waiting = (await allNotes()).filter((n) => n.status === 'new' || n.status === 'transcribing').reverse(); // oldest first
-  const done = [];
-  for (const n of waiting) {
-    onEach?.(n, done.length, waiting.length);
-    done.push(await processNote(n.id));
-  }
-  return done;
+// Listen to every note that still needs it, oldest first, one at a time. Called by itself when the planner opens,
+// when she comes back to it, and after notes arrive from the device. If it is already running, the running pass
+// picks up the new notes too (so two passes never listen to the same note).
+let pass = null;
+let again = false;
+export function processWaiting(onEach) {
+  if (pass) { again = true; return pass; }
+  pass = (async () => {
+    const done = [];
+    do {
+      again = false;
+      const waiting = (await allNotes()).filter(needsWork).reverse();
+      for (const [i, n] of waiting.entries()) {
+        onEach?.(n, i, waiting.length);
+        done.push(await processNote(n.id));
+      }
+    } while (again);
+    return done;
+  })().finally(() => { pass = null; });
+  return pass;
 }
 
 // For notes "to sort": try again with words the user (or a helper) corrected.
@@ -182,7 +318,7 @@ export async function retryWithText(id, text) {
   const note = await getNote(id);
   if (!note) return null;
   // She (or a helper) typed the words and pressed "Try again": that press is her OK.
-  const results = applyPlan(planText(text, { now: new Date(note.recordedAt || note.receivedAt) }), { noteId: id, heard: text });
+  const results = applyPlan(planText(text, { now: new Date(note.recordedAt || note.receivedAt) }), { noteId: id, heard: text, noteAt: noteTime(note) });
   return updateNote(id, { status: statusFor(results), transcript: text, results, plan: [] });
 }
 

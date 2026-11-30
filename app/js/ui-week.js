@@ -54,7 +54,7 @@ export function budgetHtml(check, { word = false } = {}) {
 // Read one day aloud. The words are spoken, and hidden for screen
 // readers, nothing visible is added to the page.
 export function readDayAloud(day) {
-  toast('Reading ' + tDay(day));
+  toast(t('Reading {day}', { day: tDay(day) }));
   const list = PERIODS.flatMap((p) => (ctx.state.schedule[day]?.[p] || []).map((a) => `${a.name}, ${tPeriod(p)}`));
   const check = checkDay(ctx.state.schedule, day);
   const text = list.length
@@ -67,12 +67,15 @@ if (v) u.voice = v;
 speechSynthesis.cancel();
 setTimeout(() => speechSynthesis.speak(u), 50);
 }
+// Only a sentence that starts with "read" / "lis" ("Read my Monday", "Please read the week", "Lis lundi") is a
+// read command, so "Add reading club on Monday" stays a normal change.
 export function parseReadCommand(text) {
-  const s = String(text || '').toLowerCase();
-  if (!s.includes('read')) return null;
-  if (s.includes('week')) return 'week';
-  if (s.includes('today')) return DAYS[(new Date().getDay() + 6) % 7];
-  return DAYS.find((d) => s.includes(d.toLowerCase())) || null;
+  const s = String(text || '').toLowerCase().trim().replace(/^(please|hey cal|s'il te plaît|s’il te plaît)[,\s]+/, '');
+  if (!/^(read|lis|lire)\b/.test(s)) return null;
+  if (/\b(week|semaine)\b/.test(s)) return 'week';
+  if (/\b(today|aujourd'hui|aujourd’hui)\b/.test(s)) return DAYS[(new Date().getDay() + 6) % 7];
+  const fr = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+  return DAYS.find((d, i) => s.includes(d.toLowerCase()) || s.includes(fr[i])) || null;
 }
 // Read the whole week aloud, day by day.
 export function readWeekAloud() {
@@ -349,7 +352,7 @@ export function openWeekMenu() {
   const modal = showPanelModal(t('More'), `<div class="menu-list">
     <button type="button" data-menu="balance">${t('Suggest a lighter week')}<small>${t('Moves that keep every day within your rules. Nothing changes until you choose.')}</small></button>
     <button type="button" data-menu="split">${t('Split a task into parts')}<small>${t('For example a meal in 3 parts on 3 days. You can also tap a card and choose “Split into parts”.')}</small></button>
-    <button type="button" data-menu="energy">My energy level<small>Build what a full day looks like for you.</small></button>
+    <button type="button" data-menu="energy">${t('My energy level')}<small>${t('Build what a full day looks like for you.')}</small></button>
     <button type="button" data-menu="photo">${t('Add from a photo')}<small>${t('Take a picture of a paper schedule or a note; the planner reads it.')}</small></button>
     <button type="button" data-menu="copy">${t('Copy this week to next week')}</button>
     <button type="button" data-menu="print">${t('Print the week')}</button>

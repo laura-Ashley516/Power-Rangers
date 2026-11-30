@@ -7,12 +7,13 @@
 import { DAYS, PERIODS } from '../config.js';
 import { ctx, commit } from '../context.js';
 import { $, esc, toast } from '../ui-kit.js';
-import { allNotes, deleteNote, processNote, processWaiting, retryWithText, undoChange, pendingCount, confirmNote, confirmAll, confirmCount } from './notes.js';
+import { allNotes, deleteNote, processNote, processWaiting, retryWithText, undoChange, pendingCount, confirmNote, confirmAll, confirmCount, doAnyway, waitingToProcess } from './notes.js';
 import { renderResults } from './recorder.js';
 import { t, fmtDate, fmtTime } from '../i18n.js';
 
 const STATUS_TEXT = {
-  new: 'Waiting', transcribing: 'Not finished', confirm: 'Waiting for your OK', applied: 'Added to calendar', partly: 'Partly added', 'to-sort': 'To sort', empty: 'No words heard', error: 'Could not process',
+  new: 'Waiting', transcribing: 'Listening…', confirm: 'Waiting for your OK', applied: 'Added to calendar', partly: 'Partly added', 'to-sort': 'To sort', empty: 'No words heard', error: 'Could not process',
+  repeat: 'Same as an earlier note', declined: 'You said no',
 };
 const when = (at) => `${fmtDate(new Date(at), { weekday: 'short' })} ${fmtTime(new Date(at))}`;
 const statusText = (st) => t(STATUS_TEXT[st] || st);
@@ -31,9 +32,10 @@ export async function renderVoiceView() {
       <div class="note-head"><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong></div>
       <p class="muted">“${esc(n.transcript)}”</p>
       <ul class="result-list">${(n.plan || []).filter((p) => p.ok).map((p) => `<li class="ok">${esc(p.summary)}</li>`).join('')}</ul>
+      ${n.repeats?.length ? `<p class="muted">${t('Already asked in an earlier note, so not counted twice:')} ${n.repeats.map(esc).join(', ')}</p>` : ''}
       <div class="row"><button class="primary" data-confirm-note="${n.id}">${t('Yes, do it')}</button><button class="small danger" data-delete-note="${n.id}">${t('Delete')}</button></div>
     </article>`).join('')}` : `<p class="empty-state">${t('Nothing waiting for your OK.')}</p>`;
-  const toSort = notes.filter((n) => ['to-sort', 'partly', 'error', 'transcribing'].includes(n.status));
+  const toSort = notes.filter((n) => ['to-sort', 'partly', 'error'].includes(n.status)); // "Listening…" is not hers to sort
   $('toSortList').innerHTML = toSort.length ? toSort.map((n) => `
     <article class="note-card">
       <div class="note-head"><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong><span class="badge">${statusText(n.status)}</span></div>
@@ -47,8 +49,9 @@ export async function renderVoiceView() {
   $('notesList').innerHTML = notes.length ? notes.map((n) => `
     <article class="note-row">
       <div><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong> <span class="badge">${statusText(n.status)}</span>
-      <p class="muted">${n.transcript ? '“' + esc(n.transcript) + '”' : t('No words yet.')}</p></div>
-      <div class="row"><audio controls preload="none" src="${audioUrl(n)}"></audio>${['new', 'error', 'transcribing'].includes(n.status) ? `<button class="small" data-reprocess="${n.id}">${t('Process')}</button>` : ''}<button class="small danger" data-delete-note="${n.id}">${t('Delete')}</button></div>
+      <p class="muted">${n.transcript ? '“' + esc(n.transcript) + '”' : t('No words yet.')}</p>
+      ${n.status === 'repeat' ? `<p class="muted">${t('You already asked for this in an earlier note, so it was not done twice.')}</p>` : ''}</div>
+      <div class="row"><audio controls preload="none" src="${audioUrl(n)}"></audio>${n.status === 'repeat' ? `<button class="small" data-anyway="${n.id}">${t('Do it anyway')}</button>` : ''}${n.status === 'error' ? `<button class="small" data-reprocess="${n.id}">${t('Listen again')}</button>` : ''}<button class="small danger" data-delete-note="${n.id}">${t('Delete')}</button></div>
     </article>`).join('') : `<p class="empty-state">${t('No voice notes yet. Use “Voice note” at the top, or record on the reminder device.')}</p>`;
   updateCount();
   refreshWaiting();
@@ -76,7 +79,12 @@ export async function refreshWaiting() {
   try { waitingOk = await confirmCount(); } catch (e) { waitingOk = 0; }
   renderBanner();
 }
+let listening = 0; // notes being understood right now (from the device, by themselves)
 export function renderBanner() {
+  if (listening && !waitingOk) {
+    $('voiceBanner').innerHTML = `<div class="voice-banner"><p><strong>${t('From your voice notes:')}</strong> ${t(listening === 1 ? 'Got your voice note. Understanding it…' : 'Got {n} voice notes. Understanding them…', { n: listening })}</p></div>`;
+    return;
+  }
   if (waitingOk) {
     $('voiceBanner').innerHTML = `<div class="voice-banner"><p><strong>${t('From your voice notes:')}</strong> ${t(waitingOk === 1 ? '{n} change is waiting for your OK.' : '{n} changes are waiting for your OK.', { n: waitingOk })}</p><button class="primary" data-confirm-all>${t('Do them')}</button><button data-view-voice>${t('See them first')}</button></div>`;
     return;
@@ -92,12 +100,24 @@ export function clearNewMarks() {
   commit(state);
 }
 
+// Understand every note still waiting, by itself (no "Process" button): when the planner opens, when she comes
+// back to it, and when notes arrive from the device. A calm line on the week says it is happening.
 export async function processAll() {
   const box = $('voiceProgress');
-  box.classList.remove('hidden');
-  const done = await processWaiting((n, i, total) => { box.textContent = t('Listening to note {i} of {n}…', { i: i + 1, n: total }); });
-  box.textContent = done.length ? t(done.length > 1 ? '{n} notes processed.' : '{n} note processed.', { n: done.length }) : t('No waiting notes.');
-  setTimeout(() => box.classList.add('hidden'), 4000);
+  const count = await waitingToProcess().catch(() => 0);
+  if (!count) return []; // nothing to do: nothing redrawn (she may be reading or typing on the page)
+  listening = count; renderBanner(); box.classList.remove('hidden');
+  let done = [];
+  try {
+    done = await processWaiting((n, i, total) => { box.textContent = t('Listening to note {i} of {n}…', { i: i + 1, n: total }); });
+  } finally {
+    listening = 0;
+    box.textContent = done.length ? t(done.length > 1 ? '{n} notes processed.' : '{n} note processed.', { n: done.length }) : t('No waiting notes.');
+    setTimeout(() => box.classList.add('hidden'), 4000);
+    await refreshWaiting();
+    updateCount();
+    if (!$('voiceView').classList.contains('hidden')) renderVoiceView();
+  }
   return done;
 }
 
@@ -116,6 +136,8 @@ export function handleVoiceClick(e, showView) {
     retryWithText(retry.dataset.retry, text).then((n) => { toast(n.status === 'applied' ? t('Added to the calendar.') : t('Still not sure; check the message.')); renderVoiceView(); });
     return true;
   }
+  const anyway = e.target.closest('[data-anyway]');
+  if (anyway) { anyway.disabled = true; doAnyway(anyway.dataset.anyway).then(() => { refreshWaiting(); renderVoiceView(); }); return true; }
   const re = e.target.closest('[data-reprocess]');
   if (re) { re.disabled = true; re.textContent = t('Listening…'); processNote(re.dataset.reprocess).then(() => renderVoiceView()); return true; }
   const del = e.target.closest('[data-delete-note]');

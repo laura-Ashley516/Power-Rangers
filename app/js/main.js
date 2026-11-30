@@ -151,7 +151,7 @@ $('todayWeekBtn').onclick = () => changeWeek(0);
 $('undoBtn').onclick = undo;
 $('voiceBtn').onclick = openVoiceModal;
 $('voiceRecordBtn2').onclick = openVoiceModal;
-$('processNotesBtn').onclick = () => processAll().then(() => { renderVoiceView(); refreshWaiting(); });
+// Waiting notes are understood by themselves (ui-device.js startNotePickup), so there is no "Process" button.
 $('printBtn').addEventListener('click', printWeek);
 $('dailyPrint').addEventListener('click', () => printDay(shownDay()));
 $('suggestBtn').onclick = () => toggleSuggestions();

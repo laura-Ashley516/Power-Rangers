@@ -11,7 +11,7 @@ import { scheduleToLines, linesToSchedule, isScheduleEmpty, quietLines, deviceSi
 import { t, fmtTime, fmtDate } from './i18n.js';
 import { $, esc, toast } from './ui-kit.js';
 import { scheduleFor } from './ui-week.js';
-import { saveNote } from './voice/notes.js';
+import { saveNote, hasDeviceNote, waitingToProcess } from './voice/notes.js';
 import { toPlayableWav, wavInfo, encodeImaAdpcmWav } from './voice/wav.js';
 import { processAll, renderVoiceView, updateCount, refreshWaiting } from './voice/inbox.js';
 
@@ -22,19 +22,41 @@ let link = null;
 const debugLog = (...args) => { try { if (localStorage.getItem('pwr-debug')) console.log(...args); } catch (e) { /* storage blocked */ } };
 let deviceBusy = false;
 export const isDeviceBusy = () => deviceBusy;
+const idleWaiters = [];
+const deviceIdle = () => new Promise((resolve) => idleWaiters.push(resolve));
 
-async function withDevice(operation, onBusy = () => undefined) {
-  if (deviceBusy) return onBusy();
+// One talk with the device at a time (this page, and other tabs over Wi-Fi). Background work (picking up notes,
+// the automatic copy) simply skips its turn when the device is busy. When SHE presses Sync or Connect, it waits
+// for the background work to finish and then goes on, instead of "busy, try again" (Nov 30 2026).
+// wait: { onWait } = show a message while waiting. Bluetooth without a link cannot wait: the iPad only shows the
+// device list right after her tap.
+async function withDevice(operation, onBusy = () => undefined, { onWait = null } = {}) {
+  const canWait = !!onWait && (useDemo() || useWifi() || !!link?.t.connected);
+  if (deviceBusy) {
+    if (!canWait) return onBusy();
+    onWait();
+    while (deviceBusy) await deviceIdle();
+  }
   deviceBusy = true;
   try {
     const locks = useWifi() ? globalThis.navigator?.locks : null;
     if (locks) {
-      return await locks.request('pwr-device', { ifAvailable: true }, (lock) =>
-        lock ? operation() : onBusy());
+      if (canWait) {
+        // Another tab of the planner is using the device: wait for it (at most 2 minutes).
+        const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(120000) : undefined;
+        try {
+          return await locks.request('pwr-device', signal ? { signal } : {}, () => operation());
+        } catch (e) {
+          if (e?.name === 'AbortError' || e?.name === 'TimeoutError') return onBusy();
+          throw e;
+        }
+      }
+      return await locks.request('pwr-device', { ifAvailable: true }, (lock) => (lock ? operation() : onBusy()));
     }
     return await operation();
   } finally {
     deviceBusy = false;
+    idleWaiters.splice(0).forEach((resolve) => resolve());
   }
 }
 
@@ -57,7 +79,7 @@ function setConnected(on, msg) {
 export function connect() {
   return withDevice(connectDevice, () => {
     $('syncStatus').textContent = t('The reminder device is busy. Try again in a moment.');
-  });
+  }, { onWait: () => { $('syncStatus').textContent = t('Getting your voice notes from the device first… one moment.'); } });
 }
 
 async function connectDevice() {
@@ -109,7 +131,7 @@ export async function sync() {
     try { await runSync(out); } finally { lock?.release?.().catch(() => {}); }
   }, () => {
     out.textContent = t('The reminder device is busy. Try again in a moment.');
-  });
+  }, { onWait: () => { out.textContent = t('Getting your voice notes from the device first… then your sync starts by itself.'); } });
 }
 
 async function runSync(out) {
@@ -171,25 +193,36 @@ async function runSync(out) {
     }
 
     // 2. Voice notes: copy each one, check it, then let the device delete it.
-    const collected = await collectNotes(link, (i, n, p) => { out.textContent = t('Collecting voice note {i} of {n}… {p} % (keep this screen open)', { i, n, p }); });
-    out.textContent = `${t('Synced at {time}.', { time: fmtTime(new Date()).replace(/\.$/, '') })} ${weekMsg}${collected ? ' ' + t(collected > 1 ? '{n} voice notes collected.' : '{n} voice note collected.', { n: collected }) : ''}`;
+    const got = await collectNotes(link, (i, n, p) => { out.textContent = t('Collecting voice note {i} of {n}… {p} % (keep this screen open)', { i, n, p }); });
+    const collected = got.collected;
+    const later = got.failed ? ' ' + t(got.failed > 1 ? '{n} voice notes will come at the next sync (nothing lost).' : '{n} voice note will come at the next sync (nothing lost).', { n: got.failed }) : '';
+    out.textContent = `${t('Synced at {time}.', { time: fmtTime(new Date()).replace(/\.$/, '') })} ${weekMsg}${collected ? ' ' + t(collected > 1 ? '{n} voice notes collected.' : '{n} voice note collected.', { n: collected }) : ''}${later}`;
     renderDemoPanel();
     updateCount();
-
-    // 3. Understand the new notes (can take a moment the first time: the speech model downloads once).
-    if (collected) {
-      toast(t('Listening to the voice notes from the device… keep this screen open.'), 4000);
-      const lock = await keepAwake();
-      const done = await processAll().finally(() => lock?.release?.().catch(() => {}));
-      const waiting = done.filter((n) => n?.status === 'confirm').length;
-      toast(waiting ? t('Voice notes understood. Press “Do them” on the week to make the changes.') : t('Voice notes saved. Some need sorting in “Voice notes”.'), 6000);
-      refreshWaiting();
-      renderVoiceView();
-    }
   } catch (err) {
     console.error('Planner sync failed:', err);
-    out.textContent = t('Sync stopped: {error} Nothing was lost; try again.', { error: err.message });
+    out.textContent = t('Sync stopped: {error} Nothing was lost; try again.', { error: friendlyError(err) });
+  } finally {
+    // 3. Understand every note that came in (even if the sync stopped half way), by itself, once each.
+    understandNotes();
   }
+}
+
+// Plain words instead of browser jargon, for the rare case a sync stops.
+function friendlyError(err) {
+  const m = err?.message || String(err);
+  if (/IDBDatabase|database|transaction|IndexedDB/i.test(m)) return t('the iPad paused the planner’s storage for a moment.');
+  return m;
+}
+
+// Understanding runs in the background; the week shows a calm line, then "Do them" (Voice notes, inbox.js).
+function understandNotes() {
+  (async () => {
+    if (!(await waitingToProcess().catch(() => 0))) return;
+    const lock = await keepAwake();
+    try { await processAll(); } catch (e) { console.warn('Voice notes not understood this time:', e.message); }
+    finally { lock?.release?.().catch(() => {}); }
+  })();
 }
 
 // ---------- demo device panel ----------
@@ -344,79 +377,68 @@ export async function runAutoBackup() {
 // The save line in the top bar shows when the device last got a copy (main.js draws the rest).
 export function renderBackupLine() { document.dispatchEvent(new CustomEvent('pwr-backup')); }
 
-// Copy every voice note waiting on the device, check it, then let the device delete it. Returns how many.
+// Copy every voice note waiting on the device, check it, then let the device delete it.
+// Returns { collected, failed }. A note that fails stays on the device for next time; the others still come.
+// A note already on this iPad (the device did not hear "delete it" last time) is not saved twice.
 async function collectNotes(l, onProgress) {
-  debugLog("[SYNC] Requesting note list");
+  debugLog('[SYNC] Requesting note list');
   const notes = await l.listNotes();
-  debugLog("[SYNC] Available notes:", notes);
-
-  let collected = 0;
-  for (const n of notes) {
-    debugLog(`[SYNC] Starting note ${n.id}`);
-
+  debugLog('[SYNC] Available notes:', notes);
+  let collected = 0, failed = 0;
+  for (const [i, n] of notes.entries()) {
+    const deviceKey = `${n.id}|${n.time}|${n.bytes}`;
     try {
-      const bytes = await l.getNote(n.id, (p) => {
-        onProgress?.(collected + 1, notes.length, Math.round(p * 100));
-      });
-
-      debugLog(`[SYNC] Note ${n.id} received`);
-      debugLog("[SYNC] Received bytes:", bytes.length);
-
+      if (await hasDeviceNote(deviceKey)) {
+        debugLog(`[SYNC] Note ${n.id} is already on this iPad: only deleting it on the device`);
+        await l.deleteNote(n.id);
+        continue;
+      }
+      const bytes = await l.getNote(n.id, (p) => onProgress?.(i + 1, notes.length, Math.round(p * 100)));
+      debugLog(`[SYNC] Note ${n.id} received, ${bytes.length} bytes`);
       const audio = toPlayableWav(bytes.buffer);
-      debugLog("[SYNC] WAV conversion successful");
-
-      await saveNote({
-        source: 'device',
-        bytes: audio.buffer,
-        mime: audio.mime,
-        recordedAt: n.time ? n.time * 1000 : Date.now()
-      });
-      debugLog(`[SYNC] Note ${n.id} saved locally`);
-
-      debugLog("[SYNC] Sending deletion request");
-      await l.deleteNote(n.id);
-      debugLog(`[SYNC] Note ${n.id} acknowledged`);
-
+      await saveNote({ source: 'device', bytes: audio.buffer, mime: audio.mime, recordedAt: n.time ? n.time * 1000 : Date.now(), deviceKey });
       collected++;
+      updateCount();
+      try { await l.deleteNote(n.id); } catch (e) { console.warn(`[SYNC] Note ${n.id} saved; the device will be asked to delete it next time:`, e.message); }
       debugLog(`[SYNC] Completed ${collected}/${notes.length} notes`);
     } catch (error) {
-      console.error(`[SYNC] Failed on note ${n.id}:`, error);
-      throw error;
+      failed++;
+      console.warn(`[SYNC] Note ${n.id} not collected this time:`, error.message);
+      if (!l.t.connected) { failed += notes.length - i - 1; break; } // the link is gone: the rest wait for next time
     }
   }
-
-  return collected;
+  return { collected, failed };
 }
 
 // ---------- Voice notes from the device, picked up by themselves over Wi-Fi (team decision, Nov 2026) ----------
 // While the planner is open and Wi-Fi is set up, it looks for new notes on the device every few minutes, so she
 // never has to press Sync: they are understood on this iPad and wait for her one-tap OK ("Do them" on the week).
-const NOTE_CHECK_MS = 3 * 60 * 1000;
+// Every 30 s while the planner is on screen: a short "hello" tells how many notes wait, so it costs almost nothing,
+// and a note recorded on the device shows up within about half a minute (was 3 minutes, Nov 30 2026).
+const NOTE_CHECK_MS = 30 * 1000;
 let pickupStarted = false;
 export function startNotePickup() {
   if (pickupStarted) return;
   pickupStarted = true;
   const check = async () => {
-    if (document.visibilityState !== 'visible' || isDemo() || !wifiReady()) return;
-    await withDevice(async () => {
-      const wakeLock = await keepAwake();
-      try {
-        const l = await quietLink();
-        if (!l || l.version < 1) return;
-        if (await collectNotes(l)) {
-          updateCount();
-          await processAll();
-          refreshWaiting();
-          renderVoiceView();
+    if (document.visibilityState !== 'visible' || isDemo()) return;
+    if (wifiReady()) {
+      await withDevice(async () => {
+        try {
+          const l = await quietLink();
+          if (!l || l.version < 1) return;
+          const info = await l.hello();
+          if (!info.notesCount) return;
+          const wakeLock = await keepAwake();
+          try { await collectNotes(l); } finally { wakeLock?.release?.().catch(() => {}); }
+        } catch (error) {
+          console.warn('Voice notes not picked up this time:', error.message);
         }
-      } catch (error) {
-        console.warn('Voice notes not picked up this time:', error.message);
-      } finally {
-        wakeLock?.release?.().catch(() => {});
-      }
-    });
+      });
+    }
+    understandNotes(); // also any note left half done earlier (does nothing when none wait)
   };
   setInterval(check, NOTE_CHECK_MS);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(check, 5000); });
-  setTimeout(check, 15000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(check, 2000); });
+  setTimeout(check, 4000);
 }

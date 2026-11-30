@@ -6,7 +6,7 @@
 import { MAX_RECORDING_SECONDS, SILENCE_STOP_SECONDS } from '../config.js';
 import { t } from '../i18n.js';
 import { $, esc, showPanelModal, closeModal, toast } from '../ui-kit.js';
-import { saveNote, processNote, planText, applyPlan, confirmNote, undoChange } from './notes.js';
+import { saveNote, processNote, planText, applyPlan, confirmNote, undoChange, declineNote, doAnyway } from './notes.js';
 import { onStatus, getStatus, decodeTo16k, measure } from './transcribe.js';
 import { pcmWav } from './wav.js';
 import { refreshWaiting } from './inbox.js';
@@ -254,6 +254,15 @@ export function openVoiceModal(opts) {
       return;
     }
     status.innerHTML = `${t('I heard:')} <strong>“${esc(note.transcript)}”</strong>`;
+    // Said again because she thought the first one did not work: say so kindly, do nothing twice.
+    if (note.status === 'repeat') {
+      $('recResults').innerHTML = `<div class="confirm-box"><strong>${t('You already asked for this a moment ago.')}</strong><ul class="result-list">${(note.repeats || []).map((x) => `<li class="ok">${esc(x)}</li>`).join('')}</ul><p class="muted">${t('It is already in your week, or waiting for your OK. Nothing is done twice.')}</p>
+        <div class="modal-actions" style="justify-content:flex-start"><button type="button" class="primary" id="voiceOk">${t('OK')}</button><button type="button" id="voiceAgain">${t('Do it anyway')}</button></div></div>`;
+      $('voiceOk').focus();
+      $('voiceOk').onclick = () => { clearInterval(timer); unsub(); closeModal(); refreshWaiting(); };
+      $('voiceAgain').onclick = async () => showResults(await doAnyway(note.id));
+      return;
+    }
     // Nothing changes yet: what was understood is shown, and ONE button does it all (client decision, Nov 2026).
     const plan = note.plan || [];
     const todo = plan.filter((p) => p.ok);
@@ -262,7 +271,7 @@ export function openVoiceModal(opts) {
     $('recResults').innerHTML = `<div class="confirm-box"><strong>${t('Should I do this?')}</strong><ul class="result-list">${todo.map((p) => `<li class="ok">${esc(p.summary)}${p.warnings?.length ? `<br><small>${t('Note:')} ${esc(p.warnings[0])}</small>` : ''}</li>`).join('')}</ul>
       <div class="modal-actions" style="justify-content:flex-start"><button type="button" class="primary big-yes" id="voiceYes">${t('Yes, do it')}</button><button type="button" id="voiceNo">${t('No')}</button></div></div>${notUnderstood.length ? renderResults(notUnderstood) : ''}`;
     $('voiceYes').focus();
-    $('voiceNo').onclick = () => { $('recResults').innerHTML = ''; status.textContent = t('Nothing was changed.'); };
+    $('voiceNo').onclick = () => { if (note.id) declineNote(note.id); $('recResults').innerHTML = ''; status.textContent = t('Nothing was changed.'); };
     $('voiceYes').onclick = async () => {
       const done = note.id ? (await confirmNote(note.id))?.results || [] : applyPlan(plan, { heard: note.transcript });
       const draw = () => {

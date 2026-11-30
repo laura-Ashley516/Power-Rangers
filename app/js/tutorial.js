@@ -102,10 +102,17 @@ const TOUR_STEPS = [
 ];
 
 export function startLiveTour() {
+  if (document.querySelector('.tour-overlay')) return; // already open (e.g. Help pressed during the first tour)
   let i = 0;
   const overlay = document.createElement('div');
   overlay.className = 'tour-overlay';
-  overlay.innerHTML = `<div class="tour-tip"><h3></h3><p></p><div class="tour-actions"><button type="button" data-tour="skip">Skip</button><button type="button" data-tour="back">Back</button><button type="button" data-tour="next" class="primary">Next</button></div></div>`;
+  overlay.innerHTML = `<div class="tour-tip"><h3></h3><p></p><div class="tour-actions"><button type="button" data-tour="skip">${t('Skip')}</button><button type="button" data-tour="back">${t('Back')}</button><button type="button" data-tour="next" class="primary">${t('Next')}</button></div></div>`;
+  // A real dialog for screen readers and keyboards: focus on "Next", Escape closes it (accessibility check, Nov 30).
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.querySelector('h3').id = 'tourTitle';
+  overlay.setAttribute('aria-labelledby', 'tourTitle');
+  overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.body.appendChild(overlay);
   const tip = overlay.querySelector('.tour-tip');
 function show() {
@@ -116,13 +123,14 @@ function show() {
   target.scrollIntoView({ block: 'center' });
   const r = target.getBoundingClientRect();
     target.classList.add('tour-highlight');
-    tip.querySelector('h3').textContent = step.title;
-    tip.querySelector('p').textContent = step.text;
+    tip.querySelector('h3').textContent = t(step.title);
+    tip.querySelector('p').textContent = t(step.text);
     tip.querySelector('[data-tour="back"]').style.visibility = i === 0 ? 'hidden' : 'visible';
-    tip.querySelector('[data-tour="next"]').textContent = i === TOUR_STEPS.length - 1 ? 'Done' : 'Next';
+    tip.querySelector('[data-tour="next"]').textContent = i === TOUR_STEPS.length - 1 ? t('Done') : t('Next');
     tip.style.top = Math.min(window.innerHeight - 180, r.bottom + 12) + 'px';
     tip.style.left = Math.max(12, Math.min(window.innerWidth - 320, r.left)) + 'px';
-    overlay.querySelectorAll('.tour-highlight').forEach((el) => { if (el !== target) el.classList.remove('tour-highlight'); });
+    document.querySelectorAll('.tour-highlight').forEach((el) => { if (el !== target) el.classList.remove('tour-highlight'); });
+    tip.querySelector('[data-tour="next"]').focus();
   }
 function close() {
   document.querySelectorAll('.tour-highlight').forEach((el) => el.classList.remove('tour-highlight'));

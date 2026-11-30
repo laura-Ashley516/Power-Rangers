@@ -1,6 +1,6 @@
 // Shared constants. Change values here, not in the other files.
 
-export const APP_VERSION = '0.10.2';
+export const APP_VERSION = '0.10.3';
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const PERIODS = ['Morning', 'Afternoon', 'Evening'];
@@ -34,14 +34,16 @@ export const ENERGY = {
 // The daily limit, 5.5 to start. The user can change it in Settings.
 // It is saved on this iPad, so it comes back next time.
 export const DEFAULT_DAY_LOAD_LIMIT = 5.5;
-export let DAY_LOAD_LIMIT = Number(localStorage.getItem('dayLoadLimit') || 5.5) || 5.5;
+// (Storage can be missing or blocked: private browsing, tests in Node. Then the default is used.)
+const savedLimit = () => { try { return Number(globalThis.localStorage?.getItem('dayLoadLimit')) || 0; } catch (e) { return 0; } };
+export let DAY_LOAD_LIMIT = savedLimit() || DEFAULT_DAY_LOAD_LIMIT;
 
 // Change the daily limit and save it. Call this from Settings.
 export function setDayLoadLimit(value) {
   const n = Number(value);
   if (!n || n <= 0) return false;
   DAY_LOAD_LIMIT = n;
-  localStorage.setItem('dayLoadLimit', String(n));
+  try { globalThis.localStorage?.setItem('dayLoadLimit', String(n)); } catch (e) { /* storage blocked: kept until the page reloads */ }
   return true;
 }
 export const REST_AFTER_RED_MIN = 30; // the client's rule: a red activity needs 30 minutes of rest
