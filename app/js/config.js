@@ -31,7 +31,19 @@ export const ENERGY = {
   red: { label: 'High', shape: '★', load: 3.5 },
   rest: { label: 'Rest', shape: '‖', load: 0 },
 };
-export const DAY_LOAD_LIMIT = 5.5;
+// The daily limit, 5.5 to start. The user can change it in Settings.
+// It is saved on this iPad, so it comes back next time.
+export const DEFAULT_DAY_LOAD_LIMIT = 5.5;
+export let DAY_LOAD_LIMIT = Number(localStorage.getItem('dayLoadLimit') || 5.5) || 5.5;
+
+// Change the daily limit and save it. Call this from Settings.
+export function setDayLoadLimit(value) {
+  const n = Number(value);
+  if (!n || n <= 0) return false;
+  DAY_LOAD_LIMIT = n;
+  localStorage.setItem('dayLoadLimit', String(n));
+  return true;
+}
 export const REST_AFTER_RED_MIN = 30; // the client's rule: a red activity needs 30 minutes of rest
 
 // The reminder device holds at most this many activities (firmware MAX_ACTIVITIES).

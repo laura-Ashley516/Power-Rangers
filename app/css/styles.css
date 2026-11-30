@@ -639,3 +639,8 @@ body[data-theme="dim"] .period-chip.p-evening { background: #352d47; }
 .view-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .view-switch button:hover:not(:disabled) { background: var(--surface); }
 .layout-day #weekGrid, .layout-day #energyKey { display: none !important; }
+.read-day-btn { background: transparent; border: none; border-radius: 0; width: auto; height: auto; padding: 2px; font-size: 20px; line-height: 1; cursor: pointer; filter: grayscale(1) brightness(0); }.tour-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 9999; }
+.tour-highlight { position: relative; z-index: 10000; outline: 4px solid #4a5530; outline-offset: 4px; border-radius: 8px; background: #fffdf6; }
+.tour-tip { position: absolute; width: 300px; max-width: calc(100vw - 24px); background: #fffdf6; border-radius: 12px; padding: 16px; z-index: 10001; }
+.tour-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.read-day-btn:hover, .read-day-btn:focus, .read-day-btn:focus-visible, .read-day-btn:active { background: transparent !important; box-shadow: none !important; }

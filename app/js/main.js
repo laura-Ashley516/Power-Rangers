@@ -23,7 +23,7 @@ import { t, tDay, dayInText, setLang, translatePage, fmtDate, fmtTime, tPeriod }
 import { startReminders, checkReminders, redrawReminder, appRemindersOn } from './reminders.js';
 import { initWakeWord, setWakeWord } from './voice/wakeword.js';
 import { openPhoto } from './photo.js';
-import { maybeStartTutorial, openTutorial } from './tutorial.js';
+import { maybeStartTutorial, openTutorial, startLiveTour } from './tutorial.js';
 import { isDemo, setDemo, resetDemo } from './store.js';
 
 ctx.state = load();
@@ -169,8 +169,8 @@ const setLanguage = (lang) => {
 };
 $('langBtn').onclick = () => setLanguage(ctx.state.settings.lang === 'fr' ? 'en' : 'fr');
 $('langSelect').onchange = (e) => setLanguage(e.target.value);
-$('tutorialBtn').onclick = openTutorial;
-$('helpTutorialBtn').onclick = openTutorial;
+$('tutorialBtn').onclick = startLiveTour;
+$('helpTutorialBtn').onclick = startLiveTour;
 $('appRemindToggle').onclick = () => { setting('appReminders', !appRemindersOn()); checkReminders(); };
 $('wakeToggle').onclick = () => setWakeWord(!ctx.state.settings.wakeWord); // a tap: also what the iPad needs to start the microphone
 $('demoModeToggle').onclick = () => {

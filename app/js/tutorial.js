@@ -90,5 +90,50 @@ function offerLoad() {
 
 export function maybeStartTutorial() {
   if (isStandalone() && isIos() && !ctx.state.settings.iconLoadOffered) { setTimeout(offerLoad, 400); return; }
-  if (!ctx.state.settings.tutorialDone) setTimeout(() => openTutorial(0), 400);
+  if (!ctx.state.settings.tutorialDone) setTimeout(() => startLiveTour(), 400);
+}
+const TOUR_STEPS = [
+  { el: '#palette', view: 'library', title: 'My activities', text: 'These are the activities you do often. Drag one into a day, or tap it then tap a day.' },
+  { el: '#weekGrid', view: 'weekly', title: 'Your week', text: 'This is your week. Morning, Afternoon, and Evening are the times of day.' },
+  { el: '#weeklyAddActivity', view: 'weekly', title: 'New activity', text: 'Add a new activity here. Write its name, choose its energy and a day.' },
+  { el: '#weekMoreBtn', view: 'weekly', title: 'More', text: 'More has extra tools, like My energy level, where you build what a full day looks like for you.' },
+  { el: '.read-day-btn', view: 'weekly', title: 'Hear a day', text: 'Tap this small speaker to hear that day read aloud.' },
+  { el: '#voiceBtn', view: 'weekly', title: 'Voice note', text: 'Say what to change. The planner will ask before it changes anything.' },
+];
+
+export function startLiveTour() {
+  let i = 0;
+  const overlay = document.createElement('div');
+  overlay.className = 'tour-overlay';
+  overlay.innerHTML = `<div class="tour-tip"><h3></h3><p></p><div class="tour-actions"><button type="button" data-tour="skip">Skip</button><button type="button" data-tour="back">Back</button><button type="button" data-tour="next" class="primary">Next</button></div></div>`;
+  document.body.appendChild(overlay);
+  const tip = overlay.querySelector('.tour-tip');
+function show() {
+  const step = TOUR_STEPS[i];
+  if (step.view) document.querySelector(`[data-view="${step.view}"]`)?.click();
+  const target = document.querySelector(step.el);
+  if (!target) { i++; if (i < TOUR_STEPS.length) show(); else close(); return; }
+  target.scrollIntoView({ block: 'center' });
+  const r = target.getBoundingClientRect();
+    target.classList.add('tour-highlight');
+    tip.querySelector('h3').textContent = step.title;
+    tip.querySelector('p').textContent = step.text;
+    tip.querySelector('[data-tour="back"]').style.visibility = i === 0 ? 'hidden' : 'visible';
+    tip.querySelector('[data-tour="next"]').textContent = i === TOUR_STEPS.length - 1 ? 'Done' : 'Next';
+    tip.style.top = Math.min(window.innerHeight - 180, r.bottom + 12) + 'px';
+    tip.style.left = Math.max(12, Math.min(window.innerWidth - 320, r.left)) + 'px';
+    overlay.querySelectorAll('.tour-highlight').forEach((el) => { if (el !== target) el.classList.remove('tour-highlight'); });
+  }
+function close() {
+  document.querySelectorAll('.tour-highlight').forEach((el) => el.classList.remove('tour-highlight'));
+  overlay.remove();
+  commit({ ...ctx.state, settings: { ...ctx.state.settings, tutorialDone: true } });
+}
+  overlay.addEventListener('click', (e) => {
+    const a = e.target.dataset.tour;
+    if (a === 'skip') close();
+    if (a === 'back' && i > 0) { i--; show(); }
+    if (a === 'next') { i++; i >= TOUR_STEPS.length ? close() : show(); }
+  });
+  show();
 }

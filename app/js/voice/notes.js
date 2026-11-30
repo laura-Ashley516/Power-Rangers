@@ -10,6 +10,7 @@ import { applyChange, findItem } from '../rules.js';
 import { uid } from '../store.js';
 import { parse } from './parser.js';
 import { transcribe } from './transcribe.js';
+import { parseReadCommand, readDayAloud, readWeekAloud } from '../ui-week.js';
 
 // ---------- storage ----------
 
@@ -137,6 +138,12 @@ export async function processNote(id) {
     return updateNote(id, { status: 'error', error: e.message });
   }
   if (!text) return updateNote(id, { status: 'empty', transcript: '' });
+  const readTarget = parseReadCommand(text);
+if (readTarget) {
+  if (readTarget === 'week') readWeekAloud();
+  else readDayAloud(readTarget);
+  return updateNote(id, { status: 'applied', transcript: text, plan: [], results: [] });
+}
   // Understood, not applied: it waits for her OK ("confirm").
   const plan = planText(text, { now: new Date(note.recordedAt || note.receivedAt) });
   return updateNote(id, { status: plan.some((p) => p.ok) ? 'confirm' : 'to-sort', transcript: text, plan, results: plan.filter((p) => !p.ok) });

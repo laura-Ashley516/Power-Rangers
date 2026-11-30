@@ -4,7 +4,7 @@
 //
 // Track: A - Interface
 
-import { DAYS, PERIODS, ENERGY } from './config.js';
+import { DAYS, PERIODS, ENERGY, DAY_LOAD_LIMIT, setDayLoadLimit } from './config.js';
 import { ctx, commit, change, undo } from './context.js';
 import { checkDay, suggestBalance, splitChanges, daySignature, openWeek, weekFromSeries, sortByTime } from './rules.js';
 import { uid } from './store.js';
@@ -51,6 +51,39 @@ export function budgetHtml(check, { word = false } = {}) {
   const text = dayWord(check);
   return `<div class="budget ${cls}" role="img" aria-label="${esc(t('Energy: {word}', { word: text }))}" title="${esc(text)}"><div class="budget-bar" aria-hidden="true"><div class="budget-fill" style="width:${Math.max(check.load ? 6 : 0, Math.round(ratio * 100))}%"></div></div>${word ? `<span>${esc(text)}</span>` : ''}</div>`;
 }
+// Read one day aloud. The words are spoken, and hidden for screen
+// readers, nothing visible is added to the page.
+export function readDayAloud(day) {
+  toast('Reading ' + tDay(day));
+  const list = PERIODS.flatMap((p) => (ctx.state.schedule[day]?.[p] || []).map((a) => `${a.name}, ${tPeriod(p)}`));
+  const check = checkDay(ctx.state.schedule, day);
+  const text = list.length
+    ? `${tDay(day)}. ${list.join('. ')}. ${dayWord(check)}.`
+    : `${tDay(day)}. ${t('Free day.')}`;
+    const u = new SpeechSynthesisUtterance(text);
+u.lang = ctx.state.settings.lang === 'fr' ? 'fr-FR' : 'en-US';
+const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.startsWith(u.lang.slice(0, 2)));
+if (v) u.voice = v;
+speechSynthesis.cancel();
+setTimeout(() => speechSynthesis.speak(u), 50);
+}
+export function parseReadCommand(text) {
+  const s = String(text || '').toLowerCase();
+  if (!s.includes('read')) return null;
+  if (s.includes('week')) return 'week';
+  if (s.includes('today')) return DAYS[(new Date().getDay() + 6) % 7];
+  return DAYS.find((d) => s.includes(d.toLowerCase())) || null;
+}
+// Read the whole week aloud, day by day.
+export function readWeekAloud() {
+  speechSynthesis.cancel();
+  days().forEach((day) => {
+    const list = PERIODS.flatMap((p) => (ctx.state.schedule[day]?.[p] || []).map((a) => `${a.name}, ${tPeriod(p)}`));
+    const text = list.length ? `${tDay(day)}. ${list.join('. ')}.` : `${tDay(day)}. ${t('Free day.')}`;
+    speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  });
+}
+
 
 // One activity card. kind: 'scheduled' (in a day), 'library' (a tile to drag in), 'leftover' (Later this week).
 export function renderCard(a, day, period, index, kind = 'scheduled') {
@@ -98,8 +131,8 @@ export function renderWeek() {
   });
   // Header row: an empty corner over the period column, then one header per day (big date, like a wall calendar).
   // Tapping a day's header opens it in "One day" below.
-  const head = '<div class="cal-corner" aria-hidden="true"></div>' + cols.map((c, i) => `<div class="cal-head${c.isToday ? ' today' : ''}${c.check.over ? ' over' : ''}${i === 6 ? ' col-last' : ''}" role="columnheader"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${tDay(c.day)}</span><span class="day-num">${c.date.getDate()}</span><span class="day-date">${c.isToday ? `<b class="today-word">${t('Today')}</b>` : fmtDate(c.date, { month: 'short' })}</span></button>${budgetHtml(c.check)}</div>`).join('');
-  // One row per time of day: the label on the left, then one box per day.
+ const head = '<div class="cal-corner" aria-hidden="true"></div>' + cols.map((c, i) => `<div class="cal-head${c.isToday ? ' today' : ''}${c.check.over ? ' over' : ''}${i === 6 ? ' col-last' : ''}" role="columnheader"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${tDay(c.day)}</span><span class="day-num">${c.date.getDate()}</span><span class="day-date">${c.isToday ? `<b class="today-word">${t('Today')}</b>` : fmtDate(c.date, { month: 'short' })}</span></button><button type="button" class="read-day-btn" data-read-day="${c.day}" aria-label="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}" title="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}">🗣️</button>${budgetHtml(c.check)}</div>`).join('');
+ // One row per time of day: the label on the left, then one box per day.
   const rows = PERIODS.map((period, pi) => `<div class="cal-period${pi === PERIODS.length - 1 ? ' row-last' : ''}" role="rowheader">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span></div>` + cols.map((c, i) => {
     const list = sortByTime(state.schedule[c.day][period] || []);
     return `<div class="slot${c.isToday ? ' today' : ''}${i === 6 ? ' col-last' : ''}${pi === PERIODS.length - 1 ? ' row-last' : ''}" id="${slotId(c.day, period)}" data-day="${c.day}" data-period="${period}" role="gridcell" aria-label="${esc(t('{day} {period}: {n} activities. Drop here.', { day: tDay(c.day), period: tPeriod(period), n: list.length }))}">${list.map((a, idx) => renderCard(a, c.day, period, idx, 'scheduled') + (a.energy === 'red' && c.check.restNeeded ? `<div class="rest-hint">${t('then 30 min rest')}</div>` : '')).join('')}</div>`;
@@ -112,6 +145,9 @@ export function renderWeek() {
   renderAlerts();
   renderPlaceHint();
   renderKey();
+  grid.querySelectorAll('[data-read-day]').forEach((b) => {
+  b.onclick = () => readDayAloud(b.dataset.readDay);
+});
 }
 
 // ---------- My activities (drag in) ----------
@@ -222,6 +258,26 @@ export function changeWeek(next) {
   const w = ctx.weekOffset;
   toast(w === 0 ? t('Showing this week.') : w < 0 ? t(w < -1 ? '{n} weeks ago' : '{n} week ago', { n: Math.abs(w) }) : t(w > 1 ? '{n} weeks ahead' : '{n} week ahead', { n: w }));
 }
+// "My energy level": the user builds what a full day looks like for them.
+// They only pick counts, like 3 Easy and 3 Moderate. The app adds the
+// energy up inside, Easy 1, Moderate 2.5, High 3.5, and that total is
+// their full day from then on. No number is shown to the user.
+export function openEnergyLimit() {
+  const opts = (n) => Array.from({ length: n + 1 }, (_, i) => `<option value="${i}">${i}</option>`).join('');
+  showModal(t('My energy level'), `<p class="muted">${t('Build a full day for you. Pick how many of each kind fit in a full day.')}</p>
+    <div class="field"><label for="energyEasy">${t('Easy activities in a full day')}</label><select id="energyEasy" name="easy">${opts(6)}</select></div>
+    <div class="field"><label for="energyModerate">${t('Moderate activities in a full day')}</label><select id="energyModerate" name="moderate">${opts(4)}</select></div>
+    <div class="field"><label for="energyHigh">${t('High activities in a full day')}</label><select id="energyHigh" name="high">${opts(3)}</select></div>`, (fd) => {
+    const easy = Number(fd.get('easy') || 0);
+    const moderate = Number(fd.get('moderate') || 0);
+    const high = Number(fd.get('high') || 0);
+    const total = easy * 1 + moderate * 2.5 + high * 3.5;
+    if (!total) { toast(t('Pick at least one activity for a full day.')); return false; }
+    setDayLoadLimit(total);
+    renderWeek();
+    toast(t('Saved. That is a full day for you now.'));
+  }, { submitLabel: t('Save') });
+}
 
 // "Suggest a lighter week": every proposal is shown and can be unticked; nothing changes until "Apply".
 export function openBalance() {
@@ -293,6 +349,7 @@ export function openWeekMenu() {
   const modal = showPanelModal(t('More'), `<div class="menu-list">
     <button type="button" data-menu="balance">${t('Suggest a lighter week')}<small>${t('Moves that keep every day within your rules. Nothing changes until you choose.')}</small></button>
     <button type="button" data-menu="split">${t('Split a task into parts')}<small>${t('For example a meal in 3 parts on 3 days. You can also tap a card and choose “Split into parts”.')}</small></button>
+    <button type="button" data-menu="energy">My energy level<small>Build what a full day looks like for you.</small></button>
     <button type="button" data-menu="photo">${t('Add from a photo')}<small>${t('Take a picture of a paper schedule or a note; the planner reads it.')}</small></button>
     <button type="button" data-menu="copy">${t('Copy this week to next week')}</button>
     <button type="button" data-menu="print">${t('Print the week')}</button>
@@ -303,6 +360,7 @@ export function openWeekMenu() {
     const m = b.dataset.menu;
     if (m === 'balance') openBalance();
     if (m === 'split') openSplit();
+    if (m === 'energy') openEnergyLimit();
     if (m === 'copy') repeatLastWeek();
     if (m === 'print') printWeek();
     if (m === 'photo') document.getElementById('photoBtn').click();
