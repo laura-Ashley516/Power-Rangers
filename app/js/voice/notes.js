@@ -253,7 +253,9 @@ export async function processNote(id) {
       // In French the multilingual model of the same size is used (the ".en" models only know English).
       const fr = ctx.state.settings.lang === 'fr';
       const model = fr ? ctx.state.settings.speechModel.replace(/\.en$/, '') : ctx.state.settings.speechModel;
+      const t0 = Date.now();
       text = await oneAtATime(() => transcribe(note.bytes, model, fr ? 'french' : null));
+      try { if (localStorage.getItem('pwr-debug')) console.log(`[VOICE] Note ${note.id} understood in ${((Date.now() - t0) / 1000).toFixed(1)} s`); } catch (e) { /* storage blocked */ }
     } catch (e) {
       return updateNote(id, { status: 'error', error: e.message });
     }

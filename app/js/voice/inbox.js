@@ -80,7 +80,15 @@ export async function refreshWaiting() {
   renderBanner();
 }
 let listening = 0; // notes being understood right now (from the device, by themselves)
+let copying = null; // { i, n, p }: a note being copied from the device right now
+// "Getting your voice note from the device… 40 %": waiting feels shorter when it is visibly moving (Nov 30 2026).
+export function showCopying(c) { copying = c; renderBanner(); }
 export function renderBanner() {
+  if (copying && !listening && !waitingOk) {
+    const { i, n, p } = copying;
+    $('voiceBanner').innerHTML = `<div class="voice-banner"><p><strong>${t('From your voice notes:')}</strong> ${n > 1 ? t('Getting voice note {i} of {n} from the device… {p} %', { i, n, p }) : t('Getting your voice note from the device… {p} %', { p })}</p></div>`;
+    return;
+  }
   if (listening && !waitingOk) {
     $('voiceBanner').innerHTML = `<div class="voice-banner"><p><strong>${t('From your voice notes:')}</strong> ${t(listening === 1 ? 'Got your voice note. Understanding it…' : 'Got {n} voice notes. Understanding them…', { n: listening })}</p></div>`;
     return;

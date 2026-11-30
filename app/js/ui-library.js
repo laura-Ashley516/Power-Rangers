@@ -3,14 +3,14 @@
 //
 // Track: A - Interface
 
-import { DAYS, PERIODS, periodOfTime } from './config.js';
+import { DAYS, PERIODS, PERIOD_TIMES, REMINDER_LEAD_MIN, periodOfTime } from './config.js';
 import { ctx, commit, change, snapshotUndo, undo } from './context.js';
 import { uid, isAppointment } from './store.js';
 import { openAppointmentCard } from './ui-appointment.js';
 import { $, esc, shape, shapeText, energyLabel, toast, showModal, closeModal, energyPicker, orderedDays } from './ui-kit.js';
 import { placeInto, openSplit } from './ui-week.js';
 import { iconFor, ICON_CHOICES, drawing } from './icons.js';
-import { t, tDay, tPeriod, where, clock } from './i18n.js';
+import { t, tDay, tPeriod, tPeriodHours, where, clock } from './i18n.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const days = () => orderedDays(ctx.state.settings.weekStart);
@@ -26,7 +26,7 @@ export function scheduleFromLibrary(activityId, day, period, opts) { placeInto('
 
 // Day + time of day, and an optional clock time (client feedback, Nov 2026: "add an hour when adding an activity").
 // When a time is typed, the time of day follows it (10:30 → Morning).
-const whenFields = (day, period, time = '') => `<div class="row" style="margin-top:12px"><div class="field"><label for="fDay">${t('Day')}</label><select id="fDay" name="day">${days().map((d) => `<option value="${d}" ${d === day ? 'selected' : ''}>${tDay(d)}</option>`).join('')}<option value="">${t('Later this week')}</option></select></div><div class="field"><label for="fPeriod">${t('Time of day')}</label><select id="fPeriod" name="period">${PERIODS.map((p) => `<option value="${p}" ${p === period ? 'selected' : ''}>${tPeriod(p)}</option>`).join('')}</select></div><div class="field"><label for="fTime">${t('At (optional)')}</label><input id="fTime" name="time" type="time" step="300" value="${esc(time || '')}"></div></div>`;
+const whenFields = (day, period, time = '') => `<div class="row" style="margin-top:12px"><div class="field"><label for="fDay">${t('Day')}</label><select id="fDay" name="day">${days().map((d) => `<option value="${d}" ${d === day ? 'selected' : ''}>${tDay(d)}</option>`).join('')}<option value="">${t('Later this week')}</option></select></div><div class="field"><label for="fPeriod">${t('Time of day')}</label><select id="fPeriod" name="period">${PERIODS.map((p) => `<option value="${p}" ${p === period ? 'selected' : ''}>${tPeriodHours(p)}</option>`).join('')}</select></div><div class="field"><label for="fTime">${t('At (optional)')}</label><input id="fTime" name="time" type="time" step="300" value="${esc(time || '')}"></div></div>`;
 // Typing a time picks the matching time of day.
 function wireTime() {
   const ti = $('fTime'), pe = $('fPeriod');
@@ -39,6 +39,27 @@ const periodFor = (fd) => periodOfTime(readTime(fd)) || fd.get('period');
 // "Repeat every week": offered when she puts an activity in a day (new activity, quick add); tapping a card changes it later.
 const repeatField = (on) => `<div class="setting-row" style="margin-top:12px"><label for="fFixed"><strong>${t('Repeat every week')}</strong><p class="muted">${t('It comes back to the same place every week. You can still move it for one week.')}</p></label><input id="fFixed" name="fixed" type="checkbox" ${on ? 'checked' : ''} ${box}></div>`;
 
+// "Remind me": one big tickbox, ticked by default, that says exactly when the reminder comes
+// (client feedback, Nov 30 2026). Always REMINDER_LEAD_MIN (30) minutes before: the set time, or the start of the
+// time of day when there is no set time.
+const remindField = (on) => `<label class="remind-tick" for="fReminder"><input id="fReminder" name="reminder" type="checkbox" ${on ? 'checked' : ''}><span class="remind-box" aria-hidden="true"></span><span><strong>${t('Remind me')}</strong><span class="remind-when" id="remindWhen"></span></span></label>`;
+const minToHHMM = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export function remindWhenText(on, time, period) {
+  if (!on) return t('No reminder for this activity.');
+  const start = /^\d{1,2}:\d{2}$/.test(time || '') ? Number(time.split(':')[0]) * 60 + Number(time.split(':')[1]) : (PERIOD_TIMES[period] ? PERIOD_TIMES[period].start * 60 : null);
+  if (start === null) return t('{n} minutes before it starts.', { n: REMINDER_LEAD_MIN });
+  return t('At {time}, {n} minutes before.', { time: clock(minToHHMM(Math.max(0, start - REMINDER_LEAD_MIN))), n: REMINDER_LEAD_MIN });
+}
+// Keeps the sentence under "Remind me" right while she changes the time or the time of day.
+function wireRemind() {
+  const box = $('fReminder'), out = $('remindWhen');
+  if (!box || !out) return;
+  const update = () => { out.textContent = remindWhenText(box.checked, $('fTime')?.value || '', $('fPeriod')?.value || ''); };
+  [box, $('fTime'), $('fPeriod')].forEach((el) => el?.addEventListener('change', update));
+  $('fTime')?.addEventListener('input', update);
+  update();
+}
+
 // A picture for the activity: chosen from the name, or one she taps.
 const iconField = (a) => {
   const current = a.icon || '';
@@ -49,7 +70,6 @@ const detailFields = (a) => `<div class="row" style="margin-top:12px"><div class
   <div class="field" style="margin-top:12px"><label for="fSteps">${t('Steps to remember (optional, one per line)')}</label><textarea id="fSteps" name="steps" placeholder="${esc(t('e.g. Health card\nList of questions'))}">${esc((a.steps || []).join('\n'))}</textarea><span class="hint">${t('Shown under the activity in One day.')}</span></div>
   <div class="field" style="margin-top:12px"><label for="fNote">${t('Note (optional)')}</label><input id="fNote" name="note" maxlength="120" value="${esc(a.note || '')}"></div>
   <div style="margin-top:12px">${iconField(a)}</div>
-  <div class="setting-row"><label for="fReminder"><strong>${t('Reminder on the device')}</strong></label><input id="fReminder" name="reminder" type="checkbox" ${a.reminder !== false ? 'checked' : ''} ${box}></div>
   <div class="setting-row"><label for="fAppointment"><strong>${t('Appointment')}</strong><p class="muted">${t('Adds an appointment card: questions to ask and what to bring.')}</p></label><input id="fAppointment" name="appointment" type="checkbox" ${a.appointment ? 'checked' : ''} ${box}></div>
   <div class="setting-row"><label for="fQuiet"><strong>${t('Quiet time')}</strong><p class="muted">${t('The device does not vibrate or beep during it; reminders wait until after.')}</p></label><input id="fQuiet" name="quiet" type="checkbox" ${a.quiet ? 'checked' : ''} ${box}></div>`;
 
@@ -68,6 +88,7 @@ export function activityForm(existing = null) {
   showModal(existing ? t('Edit activity') : t('New activity'), `
     <div class="field"><label for="fName">${t('Name')}</label><input id="fName" name="name" required maxlength="60" value="${esc(a.name)}" placeholder="${esc(t('e.g. Medical appointment'))}"></div>
     <div style="margin-top:12px">${energyPicker('energy', a.energy)}</div>
+    ${remindField(a.reminder !== false)}
     ${detailFields(a)}`, (fd) => {
     const name = String(fd.get('name') || '').trim();
     if (!name) { toast(t('Please write a name.')); return false; }
@@ -89,6 +110,7 @@ export function activityForm(existing = null) {
     commit(state);
     toast(existing ? t('Activity updated.') : t('Activity added to My activities. Drag it onto a day.'), 8000, { label: t('Undo'), run: undo });
   });
+  wireRemind();
 }
 
 // "New activity" from the week: create it and put it in a day (or in Later this week) in one step.
@@ -98,6 +120,7 @@ export function createAndScheduleActivity(day = days()[0], period = 'Morning') {
     <div style="margin-top:12px">${energyPicker('energy', 'green')}</div>
     ${whenFields(day, period)}
     ${repeatField(false)}
+    ${remindField(true)}
     <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${t('More (length, steps, picture, note)')}</summary>${detailFields({ reminder: true })}</details>`, (fd) => {
     const name = String(fd.get('name') || '').trim();
     if (!name) { toast(t('Please write a name.')); return false; }
@@ -112,6 +135,7 @@ export function createAndScheduleActivity(day = days()[0], period = 'Morning') {
     } else change({ type: 'add', day: fd.get('day'), period: periodFor(fd), libraryItem: activity, item, everyWeek: fd.has('fixed') });
   }, { submitLabel: t('Add') });
   wireTime();
+  wireRemind();
 }
 
 // Tap on an empty part of a block: pick one of her activities for it (2 taps), with an optional time.
@@ -140,6 +164,7 @@ export function openCardMenu(id) {
     <div class="setting-row"><label for="fWeekly"><strong>${t('Every week')}</strong><p class="muted">${weekly ? t('On: it comes back every week on {where}. Untick to keep it only this week.', { where: where(usual.day, usual.period) }) : t('Off: only this week. Tick to repeat it every week in this place.')}</p></label><input id="fWeekly" name="weekly" type="checkbox" ${weekly ? 'checked' : ''} ${box}></div>
     <div style="margin-top:12px">${energyPicker('energy', a.energy, t('Energy and colour'))}</div>
     ${whenFields(d, p, a.time)}
+    ${remindField(a.reminder !== false)}
     ${weekly ? `<fieldset class="field scope-options"><legend>${t('A new day, time or colour is for')}</legend><label><input type="radio" name="scope" value="week" checked><span>${t('This week only')}</span></label><label><input type="radio" name="scope" value="every"><span>${t('Every week from now on')}</span></label></fieldset>` : ''}
     <div class="row" style="margin-top:16px">${weekly
       ? `<button type="button" id="removeWeek">${t('Remove this week only')}</button><button type="button" class="danger" id="removeEvery">${t('Remove every week')}</button>`
@@ -156,11 +181,13 @@ export function openCardMenu(id) {
     else if (every && (usual.day !== d || usual.period !== p)) changes.push({ type: 'move', id, toDay: d, toPeriod: p, everyWeek: true });
     if (energy && energy !== a.energy) changes.push({ type: 'update', id, fields: { energy }, everyWeek: every });
     if (toDay && (toDay === d && toPeriod === p) && time !== (a.time || '')) changes.push({ type: 'update', id, fields: { time: time || null }, everyWeek: every });
+    if (fd.has('reminder') !== (a.reminder !== false)) changes.push({ type: 'update', id, fields: { reminder: fd.has('reminder') }, everyWeek: weekly && keepWeekly });
     if (!weekly && keepWeekly && toDay) changes.push({ type: 'setWeekly', id, on: true });
     if (!weekly && keepWeekly && !toDay) { toast(t('Choose a day for an activity that comes every week.')); return false; }
     if (changes.length) change(changes.length === 1 ? changes[0] : { type: 'batch', changes });
   }, { submitLabel: t('Save') });
   wireTime();
+  wireRemind();
   const ap = $('openApCard');
   if (ap) ap.onclick = () => { closeModal(); openAppointmentCard(id); };
   $('splitCard').onclick = () => { closeModal(); openSplit({ cardId: id }); };

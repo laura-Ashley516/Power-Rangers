@@ -22,7 +22,7 @@ import { uid } from './store.js';
 import { $, esc, shape, energyLabel, dayName, dateKey, currentPeriodIndex, orderedDays } from './ui-kit.js';
 import { dateForDay, budgetHtml, PERIOD_ICON } from './ui-week.js';
 import { iconFor } from './icons.js';
-import { t, tDay, tPeriod, fmtDate, clock } from './i18n.js';
+import { t, tDay, tPeriod, periodHours, fmtDate, clock } from './i18n.js';
 
 const days = () => orderedDays(ctx.state.settings.weekStart);
 
@@ -96,7 +96,7 @@ export function renderDaily() {
     const list = sortByTime(ctx.state.schedule[day][period] || []);
     const now = isToday && i === Math.max(0, pi) && pi <= 2;
     const open = isOpen(period);
-    const chip = `<button type="button" class="period-chip p-${period.toLowerCase()}${now ? ' now' : ''}" data-day-group="${period}" aria-expanded="${open}">${PERIOD_ICON[period]} ${esc(tPeriod(period).toUpperCase())} (${list.length})${now ? ` <b class="now-tag">${t('Now')}</b>` : ''} <span class="chev" aria-hidden="true">${open ? '▾' : '▸'}</span></button>`;
+    const chip = `<button type="button" class="period-chip p-${period.toLowerCase()}${now ? ' now' : ''}" data-day-group="${period}" aria-expanded="${open}">${PERIOD_ICON[period]} ${esc(tPeriod(period).toUpperCase())} <span class="period-hours">${esc(periodHours(period))}</span> (${list.length})${now ? ` <b class="now-tag">${t('Now')}</b>` : ''} <span class="chev" aria-hidden="true">${open ? '▾' : '▸'}</span></button>`;
     const body = list.length ? list.map((a, idx) => card(a, day, period, idx)).join('') : `<div class="slot-hint">${t('Free. Tap to add an activity.')}</div>`;
     return `<section class="day-group${now ? ' now' : ''}" aria-label="${esc(tPeriod(period))}">${chip}${open ? `<div class="slot day-slot" data-day="${day}" data-period="${period}">${body}</div>` : ''}</section>`;
   }).join('');

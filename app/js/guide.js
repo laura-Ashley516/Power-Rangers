@@ -18,7 +18,20 @@ export const guideSteps = () => [
   { title: t('The reminder device.'), text: t('Tap “Reminder device”, then “Sync now”. It sends your week to the device and brings back your voice notes. The planner shows the same reminders while it is open.') },
 ];
 
+// "Allow microphone?" every time (client feedback, Nov 30 2026). A website cannot ask for "always allow": only
+// Safari's own settings can. Home Screen apps have no such setting yet (WebKit bugs 327237, 280394), so there the
+// planner asks once per opening (one shared microphone, voice/mic.js).
+export const micHelpSteps = () => [
+  { title: t('In Safari: stop the question for good.'), text: t('Tap “aA” at the left of the address bar → Website Settings → Microphone → Allow. Safari stops asking for the planner.') },
+  { title: t('Or for every website.'), text: t('iPad Settings → Apps → Safari → Microphone → Allow.') },
+  { title: t('From the Home Screen icon.'), text: t('The iPad asks once each time you open the planner. Tap “Allow”. Apple does not let Home Screen apps remember it yet.') },
+  { title: t('Tapped “Don’t Allow” by mistake?'), text: t('Close the planner completely (swipe it up from the app switcher) and open it again, then tap “Allow”.') },
+  { title: t('Turn listening off.'), text: t('The “Hey Cal” switch at the top of the screen turns listening on or off in one tap.') },
+];
+
 export function renderGuide() {
   const el = $('guideSteps');
   if (el) el.innerHTML = guideSteps().map((g) => `<li><div><strong>${esc(g.title)}</strong>${esc(g.text)}</div></li>`).join('');
+  const mic = $('micHelp');
+  if (mic) mic.innerHTML = `<h3>${esc(t('The “Allow microphone?” question'))}</h3><ol class="guide-steps">${micHelpSteps().map((g) => `<li><div><strong>${esc(g.title)}</strong>${esc(g.text)}</div></li>`).join('')}</ol>`;
 }

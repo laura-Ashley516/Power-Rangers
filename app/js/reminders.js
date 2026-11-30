@@ -1,10 +1,10 @@
 // Reminders on the iPad, the same as the device's (client feedback, Nov 2026: "in-app reminders that match
 // the device reminders").
 //
-// Same rule as the firmware (pwr_config.h): a reminder `lead` minutes (Settings, default 60) before
+// Same rule as the firmware (pwr_config.h): a reminder REMINDER_LEAD_MIN minutes (30, config.js; Nov 30 2026) before
 //  - each time of day that has activities today (Morning 9:00, Afternoon 13:00, Evening 18:00), and
 //  - each activity with its own clock time (firmware protocol v2).
-// Activities with "Reminder on the device" off are left out. During a quiet time the banner still shows,
+// Activities with "Remind me" unticked are left out. During a quiet time the banner still shows,
 // but without vibration.
 // Shown as a calm banner at the top of the planner, with one "OK" button; it never blocks anything.
 // Limits (see docs/research-p3.md): a web app only runs while it is open. Reminders when the planner is
@@ -14,6 +14,7 @@
 
 import { ctx } from './context.js';
 import { remindersFor, remindersOnIpad } from './rules.js';
+import { REMINDER_LEAD_MIN } from './config.js';
 import { $, esc, dayName, dateKey } from './ui-kit.js';
 import { scheduleFor } from './ui-week.js';
 import { iconFor } from './icons.js';
@@ -56,7 +57,7 @@ export function checkReminders() {
   const mins = now.getHours() * 60 + now.getMinutes();
   const today = dateKey(now);
   const done = seen();
-  const due = remindersFor(scheduleFor(0), dayName(now), ctx.state.library, Number(ctx.state.settings.lead) || 60)
+  const due = remindersFor(scheduleFor(0), dayName(now), ctx.state.library, REMINDER_LEAD_MIN)
     .find((r) => mins >= r.at && mins < r.start && !done[today + ':' + r.id]);
   if (due) show(due);
 }

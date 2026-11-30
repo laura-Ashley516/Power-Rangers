@@ -502,5 +502,22 @@ console.log('\nSecrets stay on this iPad');
   check('after a restore, this iPad keeps its own Wi-Fi setup', back.settings.wifi.password === 'test-only-secret' && back.settings.wifi.code === 'ABCD-EFGH-JKLM' && back.settings.wifi.broker === 'relay.example.test');
 }
 
+console.log('\nHours and 30-minute reminders (0.10.4)');
+{
+  const { periodHours, tPeriodHours } = await import('../js/i18n.js');
+  const { REMINDER_LEAD_MIN } = await import('../js/config.js');
+  const { remindersFor } = await import('../js/rules.js');
+  check('hours next to the times of day (English)', periodHours('Morning') === '9 am – 1 pm' && periodHours('Afternoon') === '1 pm – 6 pm' && tPeriodHours('Evening') === 'Evening, 6 pm – 10 pm');
+  setLang('fr');
+  check('hours next to the times of day (French)', periodHours('Morning') === '9 h – 13 h' && periodHours('Evening') === '18 h – 22 h');
+  setLang('en');
+  check('reminders are 30 minutes before', REMINDER_LEAD_MIN === 30);
+  const sch = { ...emptySchedule(), Monday: { Morning: [{ id: 'a', name: 'Walk', energy: 'green' }], Afternoon: [{ id: 'b', name: 'Physio', energy: 'yellow', time: '15:00' }, { id: 'c', name: 'Call', energy: 'green', time: '16:00', reminder: false }], Evening: [] } };
+  const r = remindersFor(sch, 'Monday', [], REMINDER_LEAD_MIN);
+  check('a set time is reminded 30 min before (3:00 → 2:30)', r.some((x) => x.time === '15:00' && x.at === 14 * 60 + 30));
+  check('no set time: 30 min before the time of day (8:30)', r.some((x) => x.period === 'Morning' && x.at === 8 * 60 + 30));
+  check('“Remind me” unticked: no reminder', !r.some((x) => x.time === '16:00'));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -12,6 +12,8 @@ let nextId = 1;
 const pending = new Map();
 const listeners = new Set();
 let status = { state: 'idle', model: null, progress: 0 };
+let useGpu = false; // Settings → "Use the graphics chip" (test)
+export function setGpu(on) { useGpu = !!on; }
 
 export function onStatus(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 export function getStatus() { return status; }
@@ -30,6 +32,9 @@ function getWorker() {
         const loaded = all.reduce((n, f) => n + f.loaded, 0);
         setStatus({ state: 'downloading', progress: total ? loaded / total : 0 });
       }
+    } else if (data.type === 'gpu-failed') {
+      console.warn('Graphics chip not usable for the speech model, using the processor:', data.message);
+      setStatus({ gpuFailed: true });
     } else if (data.type === 'ready') {
       setStatus({ state: 'ready', model: data.model, progress: 1 });
     } else if (data.type === 'result' || data.type === 'error') {
@@ -50,9 +55,20 @@ function getWorker() {
   return worker;
 }
 
+// Wake the speech model up quietly a few seconds after the planner opens, so the first voice note from the device
+// does not wait for it (Nov 30 2026). Only if it was downloaded before: this never starts an 80 MB download.
+export async function warmUp(model) {
+  if (worker || status.state !== 'idle') return;
+  try {
+    const keys = await (await caches.open('transformers-cache')).keys();
+    if (!keys.some((r) => r.url.includes(model))) return;
+  } catch (e) { return; }
+  getWorker().postMessage({ type: 'load', model, gpu: useGpu });
+}
+
 export function preload(model) {
   setStatus({ state: 'downloading', model, progress: 0 });
-  getWorker().postMessage({ type: 'load', model });
+  getWorker().postMessage({ type: 'load', model, gpu: useGpu });
 }
 
 // Decode any recording (iPad .m4a/.mp4, Chrome .webm, device .wav) to 16 kHz mono samples.
@@ -112,6 +128,6 @@ export async function transcribe(arrayBuffer, model, language = null) {
   const id = nextId++;
   const result = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
   const copy = new Float32Array(audio); // own copy, so it can be handed to the worker
-  getWorker().postMessage({ type: 'transcribe', id, audio: copy, model, language }, [copy.buffer]);
+  getWorker().postMessage({ type: 'transcribe', id, audio: copy, model, language, gpu: useGpu }, [copy.buffer]);
   return result;
 }

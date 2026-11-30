@@ -1,7 +1,23 @@
-# App side: what is left to do (updated Nov 30 2026, live planner 0.10.2, ready 0.10.3)
+# App side: what is left to do (updated Nov 30 2026, live planner 0.10.3, ready 0.10.4)
 
 Hardware (pins, flashing, the device's own code) is the hardware team's part and is not listed here.
 Already working (tested on her iPad): "Hey Jarvis" listening, device sync over Wi-Fi and Bluetooth.
+
+## Ready in 0.10.4 (Nov 30, on the project-structure branch; not pushed, not published)
+- **Microphone asks once per opening**: "Hey Cal" and the voice-note recorder share one microphone, kept while the
+  planner is open (also while the screen is off). Fixed a bug that asked a second time after the first tap.
+- **"Hey Cal" switch at the top**, always there: on or off in one tap. Blocked microphone → off, and Help opens.
+- **Help → "The 'Allow microphone?' question"**: how to stop the question in Safari ("aA" → Website Settings →
+  Microphone → Allow), for every site, from the Home Screen icon, and after "Don't Allow" by mistake.
+- **Hours under Morning / Afternoon / Evening** (9 am – 1 pm…), in the week, One day, lists and print.
+- **"Remind me" tickbox** on new and changed activities, ticked by default, always 30 minutes before; the reminder
+  time question in Settings is gone. The device keeps its own rule (1 hour before every activity) unless the hardware
+  team changes `REMINDER_LEAD_MIN`.
+- **"Make it mine"**: 8 short questions with a live preview (Settings, Help, More).
+- **Faster device voice notes**: check every 10 s, speech model ready at opening, each note understood as soon as it
+  is copied, progress on the week. Optional "Use the graphics chip (test)" in Settings.
+- "Saved · 1:10 pm" instead of "Saved on this iPad".
+- Waiting for your OK: the mixed top bar (drafts round 3) and the phone / iPad / laptop layout.
 
 ## Fixed in 0.10.3 (Nov 30, on the project-structure branch; not published yet)
 - **Device voice notes are understood by themselves**: no "Process" button any more. Notes left half done
@@ -21,12 +37,15 @@ Already working (tested on her iPad): "Hey Jarvis" listening, device sync over W
   closed during use; a note cut off half way finished after reload. 218 tests pass, French complete.
 
 ## Claude does (nothing goes online without your OK)
-- [ ] Ask you, then push to your branch and publish 0.10.3 to her site.
+- [x] ~~Push and publish 0.10.3~~ (done Nov 30).
+- [ ] Ask you, then push and publish 0.10.4 (or together with the new top bar).
+- [ ] When you approve round 3: build the mixed top bar and the phone / iPad / laptop layout.
 - [ ] When you send `hey_cal.onnx`: add it, switch `word.json` to "Hey Cal", test, ask you, publish.
 - [ ] Later, with your OK: pull request to merge the branch into `main`.
 
 ## You do
-- [ ] **Say yes to pushing and publishing 0.10.3.**
+- [ ] **Look at drafts round 3** and say yes or what to change. Say whether 0.10.4 goes out now or with the new design.
+- [ ] **On her iPad after 0.10.4:** turn "Hey Cal" on, close and reopen the planner: it should ask once, not again after a tap. Try "Use the graphics chip (test)" and record a note from the device: is it faster?
 - [ ] **Train "Hey Cal" tonight** (about 1 hour, free): `docs/hey-cal-training.md`. Send the `hey_cal.onnx` file.
 - [x] ~~Private Wi-Fi relay~~: done by the hardware team.
 - [ ] **After 0.10.3 is live, test on her iPad** (Settings → Check for updates first):

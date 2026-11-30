@@ -2,8 +2,10 @@
 //
 // - Off until she turns it on (Settings → Voice understanding → "Listen for Hey Cal").
 // - Runs on this iPad only (wakeword-core.js, openWakeWord models in app/models/wake): nothing is sent online.
-// - Listens only while the planner is open and on screen: iPadOS stops the microphone otherwise. A small
-//   "Listening for Hey Cal" label at the top shows when it is on; tapping it turns listening off.
+// - Listens only while the planner is open and on screen: iPadOS pauses the microphone otherwise. A switch at
+//   the top ("Hey Cal" on / off) is always there, so anyone can turn it on or off in one tap.
+// - One microphone, shared with the voice-note recorder and kept while the planner is open (mic.js), so the iPad
+//   asks "Allow microphone?" once per opening at most (client feedback, Nov 30 2026).
 // - Paused while the voice-note window is open, so her note itself never re-triggers it.
 // - Until the "Hey Cal" model is trained (docs/hey-cal-training.md), the free test word "Hey Jarvis" is used,
 //   and Settings says so. Dropping app/models/wake/hey_cal.onnx in the folder switches to "Hey Cal".
@@ -14,6 +16,7 @@ import { ctx, commit } from '../context.js';
 import { $, toast } from '../ui-kit.js';
 import { t } from '../i18n.js';
 import { WakeWordDetector, CHUNK, to16k } from './wakeword-core.js';
+import { getMic, releaseMic } from './mic.js';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
 const MODELS = 'models/wake/';
@@ -26,7 +29,8 @@ let detector = null, word = null, loading = null;
 let audio = null;       // { stream, ctx, node, source }
 let buffer = new Float32Array(0), busy = false, paused = false, lastHit = 0;
 let onWake = () => {};
-let needsTap = false;   // the iPad holds sound until a tap
+let needsTap = false;   // the iPad holds sound until a tap (nothing started yet)
+let needsResume = false; // listening was paused (screen off, other app) and the iPad wants a tap to resume
 let blocked = false;    // the microphone is not allowed for the planner
 
 export const wakeWordLabel = () => (word ? word.label : 'Hey Cal');
@@ -83,15 +87,17 @@ async function feed(samples16k) {
 }
 
 async function startAudio() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  // Sound first, microphone second: before her first tap the iPad holds all sound, and asking for the microphone
+  // then would only lead to a second question after the tap (bug found Nov 30 2026).
   const AC = window.AudioContext || window.webkitAudioContext;
   const ac = new AC();
-  await ac.resume();
+  try { await ac.resume(); } catch (e) { /* checked just below */ }
   if (ac.state !== 'running') { // iPad without a tap yet: sound is held, so nothing would be heard
-    stream.getTracks().forEach((tr) => tr.stop());
     ac.close?.();
     throw Object.assign(new Error('needs a tap'), { name: 'NeedsTap' });
   }
+  let stream;
+  try { stream = await getMic(); } catch (e) { ac.close?.(); throw e; }
   const source = ac.createMediaStreamSource(stream);
   const node = ac.createScriptProcessor(4096, 1, 1); // same method as the voice recorder (works on every iPad browser)
   node.onaudioprocess = (e) => { if (!paused && detector) feed(to16k(e.inputBuffer.getChannelData(0), ac.sampleRate)); };
@@ -122,7 +128,7 @@ async function startListening_() {
     // iPad: sound can only start after a tap; the label then says "Tap to listen".
     needsTap = e?.name === 'NeedsTap' && ctx.state.settings.wakeWord;
     blocked = e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
-    if (blocked) toast(t('The microphone is blocked for the planner. On iPad: Settings → Safari → Microphone → Allow (or Ask), then tap the “Hey Cal” label at the top.'), 9000);
+    if (blocked) toast(t('The microphone is blocked for the planner. Help shows how to allow it (Safari: “aA” → Website Settings → Microphone → Allow).'), 9000);
     else if (!needsTap) toast(t('Listening for the wake word could not start: {error}', { error: e.message || e.name }));
     renderIndicator();
     return false;
@@ -132,10 +138,11 @@ async function startListening_() {
 export function stopListening() {
   if (audio) {
     try { audio.node.disconnect(); audio.source.disconnect(); } catch (e) { /* already stopped */ }
-    audio.stream.getTracks().forEach((tr) => tr.stop());
+    releaseMic(audio.stream);
     audio.ctx.close?.();
   }
   audio = null;
+  needsResume = false;
   buffer = new Float32Array(0);
   renderIndicator();
 }
@@ -148,16 +155,21 @@ export function pauseListening(on) {
   renderIndicator();
 }
 
+// The switch at the top: always shown (when this browser can listen), on or off in one tap.
 function renderIndicator(text) {
   const el = $('wakeIndicator');
   if (!el) return;
+  const can = !!navigator.mediaDevices?.getUserMedia;
+  el.classList.toggle('hidden', !can);
   const on = !!ctx.state?.settings.wakeWord;
-  el.classList.toggle('hidden', !on);
-  if (!on) return;
-  el.textContent = text || (blocked && !audio ? t('Microphone blocked: tap for help')
-    : needsTap && !audio ? t('Tap to listen for “{word}”', { word: wakeWordLabel() })
-    : audio && !paused ? t('Listening for “{word}”', { word: wakeWordLabel() }) : t('“{word}” paused', { word: wakeWordLabel() }));
-  el.classList.toggle('on', !!audio && !paused);
+  el.setAttribute('aria-checked', on);
+  const w = { word: wakeWordLabel() };
+  el.querySelector('.wake-text').textContent = !on ? t('“{word}” off', w)
+    : text || (blocked && !audio ? t('Microphone blocked: tap for help')
+    : (needsTap && !audio) || needsResume ? t('Tap to listen for “{word}”', w)
+    : audio && !paused ? t('Listening for “{word}”', w) : t('“{word}” paused', w));
+  el.classList.toggle('on', on);
+  el.classList.toggle('live', on && !!audio && !paused && !needsResume);
 }
 
 export async function setWakeWord(on) {
@@ -171,12 +183,31 @@ export async function setWakeWord(on) {
 // Start (if she turned it on), follow the screen (off when hidden, back when shown), and the label's tap.
 export function initWakeWord(whenHeard) {
   onWake = whenHeard;
+  pickWord().then((w) => { word = word || w; renderIndicator(); }); // the switch shows the right word at once
   const tryStart = () => { if (ctx.state.settings.wakeWord && !audio && document.visibilityState === 'visible') startListening(); };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') stopListening(); else tryStart(); });
-  // iPad: sound may only start after a tap. The first tap anywhere starts listening if it is on.
-  document.addEventListener('pointerdown', () => { if (needsTap) { needsTap = false; tryStart(); } }, { capture: true });
-  // The label: while listening, a tap turns it off; otherwise a tap starts it (the tap iPad needs).
-  $('wakeIndicator')?.addEventListener('click', () => { if (audio && !starting) setWakeWord(false); else tryStart(); });
+  // Screen off or another app: the sound pauses but the microphone is kept, so coming back asks nothing.
+  // Only if iPadOS really ended the microphone (after a long time away) is it started again.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'hidden') { audio?.ctx.suspend?.().catch(() => {}); return; }
+    if (!audio) return tryStart();
+    if (!audio.stream.getAudioTracks().some((tr) => tr.readyState === 'live')) { stopListening(); return tryStart(); }
+    try { await audio.ctx.resume(); } catch (e) { /* checked just below */ }
+    needsResume = audio.ctx.state !== 'running';
+    renderIndicator();
+  });
+  // iPad: sound may only start after a tap. The first tap anywhere starts (or resumes) listening if it is on.
+  document.addEventListener('pointerdown', () => {
+    if (needsTap) { needsTap = false; tryStart(); }
+    if (needsResume && audio) { audio.ctx.resume().then(() => { needsResume = audio?.ctx.state !== 'running'; renderIndicator(); }).catch(() => {}); }
+  }, { capture: true });
+  // The switch: off → on; on and listening → off; on but waiting for a tap → this tap starts it;
+  // microphone blocked → off, and the help page explains how to allow it.
+  $('wakeIndicator')?.addEventListener('click', () => {
+    if (!ctx.state.settings.wakeWord) return setWakeWord(true);
+    if (blocked && !audio) { setWakeWord(false); blocked = false; document.dispatchEvent(new CustomEvent('pwr:help', { detail: 'micHelp' })); return; } // off, and Help shows how to allow it
+    if (audio && !starting && !needsResume) return setWakeWord(false);
+    tryStart();
+  });
   // Any open window (voice note, a form…) pauses listening: her note never re-triggers it, and a window
   // never opens on top of another. Listening comes back when the window closes.
   const root = $('modalRoot');

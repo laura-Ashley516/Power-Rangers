@@ -11,7 +11,7 @@ import { uid } from './store.js';
 import { $, esc, shape, energyLabel, toast, showModal, showPanelModal, closeModal, orderedDays, dateKey, energyPicker, WEEKLY, CARD_ICON, QUIET_ICON } from './ui-kit.js';
 import { isAppointment, isQuiet } from './store.js';
 import { printWeek } from './print.js';
-import { t, tDay, tPeriod, where, fmtDate, clock, dayInText } from './i18n.js';
+import { t, tDay, tPeriod, tPeriodHours, periodHours, where, fmtDate, clock, dayInText } from './i18n.js';
 
 export function slotId(day, period) { return `slot-${day}-${period}`; }
 
@@ -136,7 +136,7 @@ export function renderWeek() {
   // Tapping a day's header opens it in "One day" below.
  const head = '<div class="cal-corner" aria-hidden="true"></div>' + cols.map((c, i) => `<div class="cal-head${c.isToday ? ' today' : ''}${c.check.over ? ' over' : ''}${i === 6 ? ' col-last' : ''}" role="columnheader"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${tDay(c.day)}</span><span class="day-num">${c.date.getDate()}</span><span class="day-date">${c.isToday ? `<b class="today-word">${t('Today')}</b>` : fmtDate(c.date, { month: 'short' })}</span></button><button type="button" class="read-day-btn" data-read-day="${c.day}" aria-label="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}" title="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}">🗣️</button>${budgetHtml(c.check)}</div>`).join('');
  // One row per time of day: the label on the left, then one box per day.
-  const rows = PERIODS.map((period, pi) => `<div class="cal-period${pi === PERIODS.length - 1 ? ' row-last' : ''}" role="rowheader">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span></div>` + cols.map((c, i) => {
+  const rows = PERIODS.map((period, pi) => `<div class="cal-period${pi === PERIODS.length - 1 ? ' row-last' : ''}" role="rowheader">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span><span class="period-hours">${periodHours(period)}</span></div>` + cols.map((c, i) => {
     const list = sortByTime(state.schedule[c.day][period] || []);
     return `<div class="slot${c.isToday ? ' today' : ''}${i === 6 ? ' col-last' : ''}${pi === PERIODS.length - 1 ? ' row-last' : ''}" id="${slotId(c.day, period)}" data-day="${c.day}" data-period="${period}" role="gridcell" aria-label="${esc(t('{day} {period}: {n} activities. Drop here.', { day: tDay(c.day), period: tPeriod(period), n: list.length }))}">${list.map((a, idx) => renderCard(a, c.day, period, idx, 'scheduled') + (a.energy === 'red' && c.check.restNeeded ? `<div class="rest-hint">${t('then 30 min rest')}</div>` : '')).join('')}</div>`;
   }).join('')).join('');
@@ -313,7 +313,7 @@ export function openSplit(opts = {}) {
   showModal(t('Split into parts'), `<p class="muted">${t('Big tasks are easier in small parts on different days. Each part gets its own card.')}</p>
     ${select}
     <div class="field" style="margin-top:10px"><label for="splitParts">${t('Parts, one per line')}</label><textarea id="splitParts" name="parts" rows="4" placeholder="${esc(t('e.g. Part 1\nPart 2'))}">${meal ? esc(t('meat\nvegetables\nrice or pasta')) : ''}</textarea><span class="hint">${t('2 to 5 parts. Leave empty for 2 parts with no name.')}</span></div>
-    <div class="row" style="margin-top:10px"><div class="field"><label for="splitDay">${t('First day')}</label><select id="splitDay" name="day">${days().map((d) => `<option value="${d}" ${d === (card?.d) ? 'selected' : ''}>${tDay(d)}</option>`).join('')}</select></div><div class="field"><label for="splitPeriod">${t('Time of day')}</label><select id="splitPeriod" name="period">${PERIODS.map((p) => `<option value="${p}" ${p === (card?.p) ? 'selected' : ''}>${tPeriod(p)}</option>`).join('')}</select></div></div>
+    <div class="row" style="margin-top:10px"><div class="field"><label for="splitDay">${t('First day')}</label><select id="splitDay" name="day">${days().map((d) => `<option value="${d}" ${d === (card?.d) ? 'selected' : ''}>${tDay(d)}</option>`).join('')}</select></div><div class="field"><label for="splitPeriod">${t('Time of day')}</label><select id="splitPeriod" name="period">${PERIODS.map((p) => `<option value="${p}" ${p === (card?.p) ? 'selected' : ''}>${tPeriodHours(p)}</option>`).join('')}</select></div></div>
     <div class="field" style="margin-top:10px"><label for="splitGap">${t('Parts go')}</label><select id="splitGap" name="gap"><option value="1">${t('on the days after each other')}</option><option value="0">${t('all on the same day')}</option><option value="2">${t('every second day')}</option></select></div>`, (fd) => {
     const base = card ? { ...card.a, id: card.a.activityId || card.a.id, name: baseName || card.a.name } : ctx.state.library.find((a) => a.id === fd.get('base'));
     let parts = String(fd.get('parts') || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 5).map((name) => ({ name }));
@@ -350,6 +350,7 @@ export function openAddLeftover() {
 
 export function openWeekMenu() {
   const modal = showPanelModal(t('More'), `<div class="menu-list">
+    <button type="button" data-menu="setup">${t('Make it mine')}<small>${t('A few easy questions: language, text size, colours, energy, reminders.')}</small></button>
     <button type="button" data-menu="balance">${t('Suggest a lighter week')}<small>${t('Moves that keep every day within your rules. Nothing changes until you choose.')}</small></button>
     <button type="button" data-menu="split">${t('Split a task into parts')}<small>${t('For example a meal in 3 parts on 3 days. You can also tap a card and choose “Split into parts”.')}</small></button>
     <button type="button" data-menu="energy">${t('My energy level')}<small>${t('Build what a full day looks like for you.')}</small></button>
@@ -367,5 +368,6 @@ export function openWeekMenu() {
     if (m === 'copy') repeatLastWeek();
     if (m === 'print') printWeek();
     if (m === 'photo') document.getElementById('photoBtn').click();
+    if (m === 'setup') document.dispatchEvent(new CustomEvent('pwr:setup'));
   }));
 }

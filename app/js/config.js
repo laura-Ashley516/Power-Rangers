@@ -1,12 +1,18 @@
 // Shared constants. Change values here, not in the other files.
 
-export const APP_VERSION = '0.10.3';
+export const APP_VERSION = '0.10.4';
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const PERIODS = ['Morning', 'Afternoon', 'Evening'];
 
 // When each block starts and ends (24 h clock). Same start times as the reminder device
 // (firmware pwr_config.h: 09:00 / 13:00 / 18:00), so "now" means the same thing on both.
+// iPad reminders: always this many minutes before (client feedback, Nov 30 2026: "automatically 30 minutes before,
+// just a box remind me or not"). No question about it in Settings any more. The device keeps its own rule
+// (firmware REMINDER_LEAD_MIN, 60 min) until the hardware team changes it; the iPad reminders are off once a device
+// is synced, so she never gets both.
+export const REMINDER_LEAD_MIN = 30;
+
 export const PERIOD_TIMES = {
   Morning: { start: 9, end: 13, icon: '☀', label: '9 am – 1 pm' },
   Afternoon: { start: 13, end: 18, icon: '◐', label: '1 pm – 6 pm' },

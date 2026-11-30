@@ -13,7 +13,7 @@ import { guideSteps } from './guide.js';
 import { weekStart, formatShortDate, dateForDay, formatLongDate, dayWord } from './ui-week.js';
 import { checkDay, sortByTime } from './rules.js';
 import { iconFor } from './icons.js';
-import { t, tDay, tPeriod, fmtDate, clock } from './i18n.js';
+import { t, tDay, tPeriod, periodHours, fmtDate, clock } from './i18n.js';
 
 const printedOn = () => fmtDate(new Date(), { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -41,7 +41,7 @@ function weekTable() {
     const cls = c.over ? 'over' : ratio > 0.6 ? 'mid' : '';
     return `<th>${tDay(d)}<br><small>${formatShortDate(date)}</small><div class="p-bar ${cls}" title="${esc(dayWord(c))}"><i style="width:${Math.round(ratio * 100)}%"></i></div></th>`;
   }).join('');
-  const rows = PERIODS.map((p) => `<tr><th class="p-period">${tPeriod(p)}</th>${DAYS.map((d) => `<td>${sortByTime(ctx.state.schedule[d][p] || []).map(activity).join('')}</td>`).join('')}</tr>`).join('');
+  const rows = PERIODS.map((p) => `<tr><th class="p-period">${tPeriod(p)}<small class="p-hours">${periodHours(p)}</small></th>${DAYS.map((d) => `<td>${sortByTime(ctx.state.schedule[d][p] || []).map(activity).join('')}</td>`).join('')}</tr>`).join('');
   const later = (ctx.state.leftovers || []).length ? `<p style="margin-top:6px"><b>${t('Later this week:')}</b> ${ctx.state.leftovers.map((a) => `${shape(a.energy)} ${esc(a.name)}`).join(' · ')}</p>` : '';
   return `<section class="print-week"><h1>${t('My week')} · ${formatShortDate(monday)} – ${formatShortDate(sunday)}</h1><table class="p-table"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table>${later}${legend()}</section>`;
 }
@@ -51,7 +51,7 @@ function dayTable() {
   const day = dayToPrint || 'Monday';
   const rows = PERIODS.map((p) => {
     const list = ctx.state.schedule[day][p] || [];
-    return `<tr><th class="p-period">${tPeriod(p)}</th><td>${list.length ? sortByTime(list).map((a) => activity(a, true)).join('') : `<span class="p-empty">${t('Free')}</span>`}</td></tr>`;
+    return `<tr><th class="p-period">${tPeriod(p)}<small class="p-hours">${periodHours(p)}</small></th><td>${list.length ? sortByTime(list).map((a) => activity(a, true)).join('') : `<span class="p-empty">${t('Free')}</span>`}</td></tr>`;
   }).join('');
   return `<section class="print-day"><h1>${esc(formatLongDate(dateForDay(day)))}</h1><table class="p-table p-day"><tbody>${rows}</tbody></table>${legend()}</section>`;
 }

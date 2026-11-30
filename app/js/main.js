@@ -17,13 +17,14 @@ import { openAppointmentCard } from './ui-appointment.js';
 import { connect, disconnect, sync, renderDemoPanel, renderConnection, wireConnection, scheduleAutoBackup, startNotePickup, isDeviceBusy } from './ui-device.js';
 import { openVoiceModal } from './voice/recorder.js';
 import { renderVoiceView, renderBanner, handleVoiceClick, processAll, updateCount, refreshWaiting } from './voice/inbox.js';
-import { preload, onStatus } from './voice/transcribe.js';
+import { preload, onStatus, setGpu } from './voice/transcribe.js';
 import { onNotesChanged } from './voice/notes.js';
 import { t, tDay, dayInText, setLang, translatePage, fmtDate, fmtTime, tPeriod } from './i18n.js';
 import { startReminders, checkReminders, redrawReminder, appRemindersOn } from './reminders.js';
 import { initWakeWord, setWakeWord } from './voice/wakeword.js';
 import { openPhoto } from './photo.js';
 import { maybeStartTutorial, openTutorial, startLiveTour } from './tutorial.js';
+import { openSetup } from './setup.js';
 import { isDemo, setDemo, resetDemo } from './store.js';
 
 ctx.state = load();
@@ -58,7 +59,6 @@ function applySettings() {
   $('alertsToggle').setAttribute('aria-checked', s.alerts);
   $('smsToggle').setAttribute('aria-checked', s.sms);
   $('demoToggle').setAttribute('aria-checked', !!s.demoDevice);
-  $('reminderLead').value = s.lead;
   $('modelSelect').value = s.speechModel;
   $('weekStartSelect').value = s.weekStart || 'Sunday';
   $('startViewSelect').value = s.startView === 'day' ? 'day' : 'weekly';
@@ -76,6 +76,8 @@ function applySettings() {
   $('langBtn').setAttribute('lang', s.lang === 'fr' ? 'en' : 'fr');
   $('appRemindToggle').setAttribute('aria-checked', appRemindersOn());
   $('wakeToggle').setAttribute('aria-checked', !!s.wakeWord);
+  $('gpuToggle').setAttribute('aria-checked', !!s.fastSpeech);
+  setGpu(s.fastSpeech);
   $('demoModeToggle').setAttribute('aria-checked', isDemo());
   $('demoBanner').classList.toggle('hidden', !isDemo());
   renderSaveLine();
@@ -94,12 +96,12 @@ function setLayout(layout) {
   applyLayout();
 }
 
-// "Saved on this iPad · 10:42 · Device: up to date" (client: she was not sure her changes were kept or sent).
+// "Saved · 10:42 · Device: up to date" (client: she was not sure her changes were kept or sent).
 function renderSaveLine() {
   const el = $('offlineBadge');
   if (!el) return;
   const s = ctx.state;
-  const saved = ctx.saveFailed ? t('Could not save') : t('Saved on this iPad · {time}', { time: fmtTime(new Date(s.updatedAt || Date.now())) });
+  const saved = ctx.saveFailed ? t('Could not save') : t('Saved · {time}', { time: fmtTime(new Date(s.updatedAt || Date.now())) });
   // The device line: when it last got the full copy (v3), else whether it has this week.
   const dev = s.deviceBackup?.at ? t('Copy on the device · {time}', { time: fmtTime(new Date(s.deviceBackup.at)) })
     : s.deviceSync?.at ? (s.deviceSync.sig === deviceSignature({ schedule: scheduleFor(0) }) ? t('Device: up to date') : t('Device: not sent yet')) : '';
@@ -145,6 +147,8 @@ const setting = (key, value) => commit({ ...ctx.state, settings: { ...ctx.state.
 // ---------- buttons ----------
 
 document.querySelectorAll('.navbtn').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+// "Microphone blocked: tap for help" (the Hey Cal switch) opens Help at the microphone steps.
+document.addEventListener('pwr:help', (e) => { showView('guide'); $(e.detail)?.scrollIntoView({ block: 'start' }); });
 $('prevWeekBtn').onclick = () => changeWeek(ctx.weekOffset - 1);
 $('nextWeekBtn').onclick = () => changeWeek(ctx.weekOffset + 1);
 $('todayWeekBtn').onclick = () => changeWeek(0);
@@ -157,6 +161,9 @@ $('dailyPrint').addEventListener('click', () => printDay(shownDay()));
 $('suggestBtn').onclick = () => toggleSuggestions();
 document.querySelectorAll('[data-layout]').forEach((b) => (b.onclick = () => setLayout(b.dataset.layout)));
 $('photoBtn').onclick = openPhoto;
+// "Make it mine" (setup.js): Settings, Help and the week's "More" menu.
+const startSetup = () => openSetup({ setLanguage: (l) => setLanguage(l) });
+document.addEventListener('pwr:setup', startSetup);
 const setLanguage = (lang) => {
   setLang(lang);
   translatePage();
@@ -167,11 +174,14 @@ const setLanguage = (lang) => {
   redrawReminder();
   renderSafety();
 };
+$('setupBtn').onclick = startSetup;
+$('helpSetupBtn').onclick = startSetup;
 $('langBtn').onclick = () => setLanguage(ctx.state.settings.lang === 'fr' ? 'en' : 'fr');
 $('langSelect').onchange = (e) => setLanguage(e.target.value);
 $('tutorialBtn').onclick = startLiveTour;
 $('helpTutorialBtn').onclick = startLiveTour;
 $('appRemindToggle').onclick = () => { setting('appReminders', !appRemindersOn()); checkReminders(); };
+$('gpuToggle').onclick = () => { setting('fastSpeech', !ctx.state.settings.fastSpeech); toast(ctx.state.settings.fastSpeech ? t('Graphics chip on. It is used for the next voice note.') : t('Graphics chip off.')); };
 $('wakeToggle').onclick = () => setWakeWord(!ctx.state.settings.wakeWord); // a tap: also what the iPad needs to start the microphone
 $('demoModeToggle').onclick = () => {
   if (!isDemo() && !confirm(t('Turn on demo mode? Visitors see an example week. Your own planner is kept apart, unchanged, and comes back when demo mode is off.'))) return;
@@ -206,7 +216,6 @@ document.querySelectorAll('input[name=textSize]').forEach((r) => (r.onchange = (
 $('alertsToggle').onclick = () => setting('alerts', !ctx.state.settings.alerts);
 $('smsToggle').onclick = () => { setting('sms', !ctx.state.settings.sms); toast(ctx.state.settings.sms ? t('SMS preference on (an SMS service is still needed).') : t('SMS preference off.')); };
 $('demoToggle').onclick = () => { disconnect(); setting('demoDevice', !ctx.state.settings.demoDevice); renderDemoPanel(); renderConnection(); toast(ctx.state.settings.demoDevice ? t('Demo device on.') : t('Demo device off.')); };
-$('reminderLead').onchange = (e) => { setting('lead', Number(e.target.value)); toast(t('Reminder time saved.')); };
 $('modelSelect').onchange = (e) => { setting('speechModel', e.target.value); toast(t('Speech model saved. It downloads the next time it is needed.')); };
 $('preloadModelBtn').onclick = () => preload(ctx.state.settings.speechModel);
 $('vibrateBtn').onclick = () => { if ('vibrate' in navigator) { navigator.vibrate(180); toast(t('Vibration test requested.')); } else toast(t('Vibration is not supported by this browser.')); };

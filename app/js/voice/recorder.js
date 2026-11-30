@@ -10,6 +10,7 @@ import { saveNote, processNote, planText, applyPlan, confirmNote, undoChange, de
 import { onStatus, getStatus, decodeTo16k, measure } from './transcribe.js';
 import { pcmWav } from './wav.js';
 import { refreshWaiting } from './inbox.js';
+import { getMic, releaseMic } from './mic.js';
 
 // Records with TWO methods at the same time and keeps whichever actually heard something:
 //  1. raw sound through the Web Audio API (we build a plain WAV ourselves, works everywhere);
@@ -26,7 +27,7 @@ function floatToWav(samples, rate = 16000) {
 
 class PcmRecorder {
   async start() {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    this.stream = await getMic(); // shared with "Hey Cal": no second "Allow microphone?" question
     const track = this.stream.getAudioTracks()[0];
     this.trackInfo = { label: track?.label || 'unknown', mutedAtStart: !!track?.muted };
 
@@ -76,7 +77,7 @@ class PcmRecorder {
     await mrDone;
     this.node.disconnect();
     this.source.disconnect();
-    this.stream.getTracks().forEach((t) => t.stop());
+    releaseMic(this.stream);
     const rate = this.ctx.sampleRate;
     await this.ctx.close?.();
 
@@ -116,7 +117,7 @@ class PcmRecorder {
     this.recording = false;
     try { if (this.mr?.state !== 'inactive') this.mr?.stop(); } catch (e) { /* ignore */ }
     try { this.node.disconnect(); this.source.disconnect(); } catch (e) { /* already stopped */ }
-    this.stream?.getTracks().forEach((t) => t.stop());
+    releaseMic(this.stream);
     this.ctx?.close?.();
   }
 }

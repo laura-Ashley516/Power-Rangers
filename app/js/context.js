@@ -27,7 +27,7 @@ export function render() {
 
 export function commit(newState) {
   ctx.state = newState;
-  ctx.saveFailed = !save(ctx.state); // shown in the top bar ("Saved on this iPad · 10:42")
+  ctx.saveFailed = !save(ctx.state); // shown in the top bar ("Saved · 10:42")
   render();
 }
 

@@ -12,8 +12,9 @@ import { t, fmtTime, fmtDate } from './i18n.js';
 import { $, esc, toast } from './ui-kit.js';
 import { scheduleFor } from './ui-week.js';
 import { saveNote, hasDeviceNote, waitingToProcess } from './voice/notes.js';
+import { warmUp } from './voice/transcribe.js';
 import { toPlayableWav, wavInfo, encodeImaAdpcmWav } from './voice/wav.js';
-import { processAll, renderVoiceView, updateCount, refreshWaiting } from './voice/inbox.js';
+import { processAll, renderVoiceView, updateCount, refreshWaiting, showCopying } from './voice/inbox.js';
 
 let link = null;
 
@@ -393,12 +394,14 @@ async function collectNotes(l, onProgress) {
         await l.deleteNote(n.id);
         continue;
       }
+      const t0 = Date.now();
       const bytes = await l.getNote(n.id, (p) => onProgress?.(i + 1, notes.length, Math.round(p * 100)));
-      debugLog(`[SYNC] Note ${n.id} received, ${bytes.length} bytes`);
+      debugLog(`[SYNC] Note ${n.id} received, ${bytes.length} bytes in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       const audio = toPlayableWav(bytes.buffer);
       await saveNote({ source: 'device', bytes: audio.buffer, mime: audio.mime, recordedAt: n.time ? n.time * 1000 : Date.now(), deviceKey });
       collected++;
       updateCount();
+      understandNotes(); // start understanding this note now, while the next one is still being copied (Nov 30 2026)
       try { await l.deleteNote(n.id); } catch (e) { console.warn(`[SYNC] Note ${n.id} saved; the device will be asked to delete it next time:`, e.message); }
       debugLog(`[SYNC] Completed ${collected}/${notes.length} notes`);
     } catch (error) {
@@ -413,9 +416,9 @@ async function collectNotes(l, onProgress) {
 // ---------- Voice notes from the device, picked up by themselves over Wi-Fi (team decision, Nov 2026) ----------
 // While the planner is open and Wi-Fi is set up, it looks for new notes on the device every few minutes, so she
 // never has to press Sync: they are understood on this iPad and wait for her one-tap OK ("Do them" on the week).
-// Every 30 s while the planner is on screen: a short "hello" tells how many notes wait, so it costs almost nothing,
-// and a note recorded on the device shows up within about half a minute (was 3 minutes, Nov 30 2026).
-const NOTE_CHECK_MS = 30 * 1000;
+// Every 10 s while the planner is on screen: a short "hello" tells how many notes wait, so it costs almost nothing,
+// and a note recorded on the device shows up within about 10 seconds (was 3 minutes, then 30 s; Nov 30 2026).
+const NOTE_CHECK_MS = 10 * 1000;
 let pickupStarted = false;
 export function startNotePickup() {
   if (pickupStarted) return;
@@ -430,7 +433,8 @@ export function startNotePickup() {
           const info = await l.hello();
           if (!info.notesCount) return;
           const wakeLock = await keepAwake();
-          try { await collectNotes(l); } finally { wakeLock?.release?.().catch(() => {}); }
+          // The week shows "Getting your voice note from the device… 40 %" while it is copied.
+          try { await collectNotes(l, (i, n, p) => showCopying({ i, n, p })); } finally { showCopying(null); wakeLock?.release?.().catch(() => {}); }
         } catch (error) {
           console.warn('Voice notes not picked up this time:', error.message);
         }
@@ -439,6 +443,12 @@ export function startNotePickup() {
     understandNotes(); // also any note left half done earlier (does nothing when none wait)
   };
   setInterval(check, NOTE_CHECK_MS);
+  // Voice notes are expected (Wi-Fi device or "Hey Cal" on): have the speech model ready before the first one.
+  setTimeout(() => {
+    if (!wifiReady() && !ctx.state.settings.wakeWord) return;
+    const fr = ctx.state.settings.lang === 'fr';
+    warmUp(fr ? ctx.state.settings.speechModel.replace(/\.en$/, '') : ctx.state.settings.speechModel);
+  }, 8000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(check, 2000); });
   setTimeout(check, 4000);
 }

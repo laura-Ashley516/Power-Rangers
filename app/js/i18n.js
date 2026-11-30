@@ -8,6 +8,7 @@
 // Works without a page too (the tests run in Node, in English).
 
 import { FR } from './i18n-fr.js';
+import { PERIOD_TIMES } from './config.js';
 
 let lang = defaultLang(); // until the saved choice is read (main.js)
 
@@ -59,6 +60,17 @@ export function clock(hhmm) {
   const h12 = h % 12 || 12;
   return `${h12}${min === '00' ? '' : ':' + min} ${h < 12 ? 'am' : 'pm'}`;
 }
+
+// The hours of a time of day, next to its name (client feedback, Nov 30 2026): "9 am – 1 pm", "9 h – 13 h".
+// Same hours as the reminder device (config.js PERIOD_TIMES).
+export function periodHours(p) {
+  const pt = PERIOD_TIMES[p];
+  if (!pt) return '';
+  const a = clock(`${pt.start}:00`), b = clock(`${pt.end}:00`);
+  return `${a} – ${b}`;
+}
+// "Afternoon, 1 pm – 6 pm" (lists where she picks a time of day).
+export const tPeriodHours = (p) => `${tPeriod(p)}, ${periodHours(p)}`;
 
 // ---------- the page's fixed text ----------
 // Every text node and label in index.html, remembered in English the first time, then shown in the chosen language.
