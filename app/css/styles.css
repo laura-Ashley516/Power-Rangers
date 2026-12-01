@@ -96,25 +96,8 @@ button.small { min-height: 44px; padding: 8px 14px; font-size: var(--fs-m); }
 .icon { width: .95em; height: .95em; vertical-align: -0.1em; flex: 0 0 auto; }
 
 /* ---------- frame ---------- */
-.app { max-width: 1500px; margin: 0 auto; padding: 16px 24px 48px; }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; }
-.brand { display: flex; gap: 12px; align-items: center; }
-.brand-mark { width: 40px; height: 40px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
-.brand-mark svg { width: 22px; height: 22px; }
-.brand h1 { font-size: var(--fs-l); }
-.brand p { display: none; }
-.top-date { color: var(--muted); }
-.top-date strong { color: var(--ink); font-weight: 600; }
-.top-date span:not(:empty)::before { content: " · "; }
-.top-actions { display: flex; gap: var(--gap); flex-wrap: wrap; align-items: center; }
-#offlineBadge { color: var(--muted); font-size: var(--fs-s); }
 .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 2px 10px; font-size: var(--fs-s); }
 
-.layout { display: block; }
-.sidebar { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: var(--gap-group); }
-.navbtn { flex: 0 0 auto; border: 0; border-radius: 10px; background: transparent; padding: 10px 14px; margin-bottom: 6px; color: var(--muted); font-weight: 400; }
-.navbtn:hover { background: var(--surface-2) !important; color: var(--ink); }
-.navbtn.active, .navbtn.active:hover { color: var(--ink); font-weight: 600; background: var(--accent-soft) !important; } /* current page: soft pill + bold (no underline stripe) */
 .navicon { display: none; }
 .nav-count { display: inline-block; margin-left: 6px; min-width: 24px; padding: 0 7px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-size: var(--fs-s); text-align: center; }
 .side-note { display: none; }
@@ -185,11 +168,6 @@ button.small { min-height: 44px; padding: 8px 14px; font-size: var(--fs-m); }
 .drag-ghost { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -60%); width: 200px; opacity: .95; outline: 2px solid var(--accent); }
 
 /* ---------- week ---------- */
-.calendar-toolbar { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); flex-wrap: wrap; margin-bottom: var(--gap-group); }
-.calendar-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.calendar-nav button { min-width: 48px; }
-#weekRangeLabel { font-size: var(--fs-l); font-weight: 600; margin-left: 10px; }
-.week-actions { display: flex; gap: var(--gap); flex-wrap: wrap; }
 .palette { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 14px; }
 .palette-head { display: flex; flex-direction: column; gap: 0; margin: 0 6px 0 2px; }
 .palette-head h3 { margin: 0; }
@@ -354,10 +332,8 @@ body[data-theme="dim"] .steps li { background: #0000002e; }
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
   .today-grid, .two-col { grid-template-columns: 1fr; }
-  .top-date { display: none; }
 }
 @media (max-width: 640px) {
-  .app { padding: 10px 12px 30px; }
   .energy-options { grid-template-columns: repeat(2, 1fr); }
 }
 body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
@@ -432,6 +408,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   .cal-head { padding: 8px 4px; }
   .cal-head .budget span { display: none; }
   .cal-period { font-size: var(--fs-s); padding: 6px 2px; }
+  .cal-period .period-hours { white-space: normal; line-height: 1.2; } /* "9 am –" over "1 pm" in the narrow column */
   .cal .slot { padding: 4px; min-height: 96px; }
   .cal .activity-card { padding: 6px; }
   .cal .activity-name { font-size: var(--fs-s); hyphens: auto; -webkit-hyphens: auto; }
@@ -441,9 +418,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   .cal { min-width: 980px; }
 }
 }
-@media (max-width: 1100px) { .top-date { display: none; } }
-#weeklyView .calendar-toolbar { margin-bottom: 14px; }
-.sidebar { margin-bottom: 18px; }
 .today-word { color: var(--ink); font-weight: 600; }
 /* The message at the bottom must never block a drop: hidden while dragging, and only its buttons catch taps. */
 body.dragging .toast { display: none !important; }
@@ -513,7 +487,7 @@ body[data-theme="dim"] .budget.over .budget-fill { background: #ff6b5e; }
 .key-logic { flex-basis: 100%; }
 
 /* Top bar: save line and language */
-.save-line { font-size: var(--fs-s); color: var(--muted); }
+.save-line { font-size: var(--fs-s); color: var(--muted); text-wrap: balance; }
 /* "Listening for Hey Cal": a quiet label with a small dot; the dot is filled while the microphone listens. */
 /* "Hey Cal" switch at the top: always there, on or off in one tap (client feedback, Nov 30 2026) */
 .wake-indicator { display: inline-flex; align-items: center; gap: .6em; min-height: 44px; padding: 6px 8px 6px 14px; border-radius: 999px; font-size: var(--fs-s); color: var(--muted); background: var(--surface); border: 1px solid var(--line); }
@@ -700,3 +674,121 @@ body[data-theme="dim"] .period-chip.p-evening { background: #352d47; }
   .setup { grid-template-columns: 1fr; min-height: 0; }
   .setup-preview { order: -1; padding: 14px; }
 }
+
+/* ==========================================================================
+   Round 3 frame (approved Nov 30 2026): ideas D + E + F together.
+   The same 5 pages, in the same order, with the same words and icons on every screen; only their place changes
+   (the method Apple and Google both use):
+   - 900 pt and wider (laptop, iPad landscape): a labelled rail on the left, Help apart at the bottom.
+   - 600 to 899 pt (iPad portrait, iPad split in two): a narrow rail, the icon with its word underneath.
+   - under 600 pt, or under 480 pt high (phone, phone on its side): a dock at the bottom; the phone opens on today.
+   Nothing appears or disappears: Undo stays in its place (grey when there is nothing to undo).
+   ========================================================================== */
+.icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.i { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.app { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
+.app-main { min-width: 0; width: 100%; max-width: 1500px; padding: 16px max(24px, env(safe-area-inset-right)) 48px 24px; }
+
+.rail { position: sticky; top: 0; height: 100vh; height: 100dvh; width: 220px; display: flex; flex-direction: column; gap: 4px;
+  padding: 18px 12px calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); overflow-y: auto;
+  background: color-mix(in srgb, var(--surface-2) 50%, var(--bg)); border-right: 1px solid var(--line); }
+.rail-logo { display: flex; align-items: center; gap: 10px; padding: 2px 6px 18px; font-weight: 650; line-height: 1.15; text-wrap: balance; }
+.brand-mark { width: 40px; height: 40px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+.brand-mark .i { width: 22px; height: 22px; stroke-width: 2.6; }
+.navbtn { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 12px;
+  border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-weight: 400; text-align: left; }
+.navbtn .i { width: 1.4em; height: 1.4em; }
+.navbtn:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+.navbtn.active, .navbtn.active:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); font-weight: 650; }
+.navbtn.active .i { color: var(--accent); stroke-width: 2.1; }
+.navbtn .nav-count { margin-left: auto; }
+.nav-short { display: none; }
+.rail-foot { margin-top: auto; display: grid; gap: 6px; padding-top: 12px; }
+.rail-foot .save-line { padding: 0 12px; line-height: 1.35; }
+
+.topbar { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding-bottom: 16px; }
+.top-date { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.top-actions { flex: none; }
+.top-date strong { font-size: 1.45em; font-weight: 650; letter-spacing: -.01em; line-height: 1.2; }
+.top-now { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .35em; color: var(--muted); }
+.top-now b { color: var(--ink); }
+.top-now .i { width: 1.15em; height: 1.15em; }
+.top-period { display: inline-flex; align-items: center; gap: .35em; white-space: nowrap; }
+.save-copy { display: none; }
+.top-actions, .top-buttons, .week-tools { display: flex; align-items: center; gap: var(--gap); }
+.top-buttons button, .week-tools button, .calendar-nav button, .settings-help { display: inline-flex; align-items: center; justify-content: center; gap: .45em; }
+.wake-indicator > .i { display: none; }
+
+.calendar-toolbar { display: flex; align-items: center; gap: var(--gap); flex-wrap: wrap; margin-bottom: 14px; }
+.calendar-nav { display: flex; align-items: center; gap: 8px; margin: 0 auto; }
+#weekRangeLabel { font-size: var(--fs-l); font-weight: 600; min-width: 7.5em; text-align: center; white-space: nowrap; }
+button.round { min-width: 48px; padding: 0; }
+#weekMoreBtn .nav-count { margin-left: 2px; }
+
+/* "Now": today's time of day, outlined, with a tag (idea F) */
+.cal .slot.now { position: relative; box-shadow: inset 0 0 0 3px var(--accent); padding-bottom: 30px; }
+.cal .slot.now::after { content: attr(data-now); position: absolute; right: 6px; bottom: 6px; padding: 0 .6em; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink); font-size: var(--fs-s); font-weight: 700; pointer-events: none; }
+
+/* "More things to do" (idea E): big choices written as sentences, in two groups */
+.modal.more-sheet { width: min(760px, 100%); }
+.more-sub { font-size: var(--fs-m); font-weight: 650; color: var(--muted); margin: 16px 0 8px; }
+.more-sub:first-of-type { margin-top: 4px; }
+.more-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.more-tile { display: flex; align-items: flex-start; gap: 12px; min-height: 64px; padding: 12px 14px; text-align: left; font-weight: 600; line-height: 1.3; }
+.more-tile .i { width: 1.5em; height: 1.5em; color: var(--accent); }
+.more-tile small { display: block; margin-top: 3px; font-size: var(--fs-s); font-weight: 400; color: var(--muted); }
+
+/* 600 to 899 pt: narrow rail, buttons on their own rows so nothing gets squeezed */
+@media (max-width: 899px) {
+  .rail { width: 96px; padding: 14px 6px calc(14px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+  .rail-logo { justify-content: center; padding: 2px 0 14px; }
+  .rail-name, .nav-long, .rail-foot .save-line { display: none; }
+  .nav-short { display: inline; }
+  .navbtn { flex-direction: column; justify-content: center; gap: 4px; padding: 10px 2px; font-size: var(--fs-s); text-align: center; line-height: 1.2; }
+  .navbtn .nav-count { position: absolute; top: 4px; right: 12px; margin: 0; }
+  .app-main { padding: 14px max(18px, env(safe-area-inset-right)) 40px 18px; }
+  .save-copy { display: block; font-size: var(--fs-s); }
+  .top-date { flex: 1 0 100%; }
+  .top-actions { flex: 1 0 100%; justify-content: space-between; flex-wrap: wrap; }
+  .calendar-nav { margin: 0 0 0 auto; }
+  .week-tools { flex: 1 0 100%; justify-content: space-between; }
+}
+
+/* Phone (under 600 pt, or a phone on its side): the dock at the bottom, clear of the home bar; one day at a time */
+@media (max-width: 599px), (max-height: 479px) {
+  .app { display: block; }
+  .rail { position: fixed; inset: auto 0 0 0; z-index: 45; width: auto; height: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
+    padding: 4px max(4px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+    overflow: visible; background: var(--surface); border-right: 0; border-top: 1px solid var(--line); }
+  .rail-logo, .rail-foot { display: none; }
+  .navbtn { min-height: 56px; padding: 6px 0; font-size: .72em; gap: 3px; }
+  .navbtn .i { width: 1.75em; height: 1.75em; }
+  .navbtn.active, .navbtn.active:hover:not(:disabled) { background: transparent; font-weight: 700; }
+  .navbtn .nav-count { top: 2px; right: calc(50% - 2.1em); }
+  .app-main { padding: 12px max(14px, env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+  .top-date strong { font-size: 1.3em; }
+  .top-hours { display: none; }
+  .top-actions { display: contents; }
+  .wake-indicator { grid-column: 2; grid-row: 1; padding: 6px 8px 6px 12px; }
+  .wake-indicator > .i { display: block; }
+  .wake-indicator .wake-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .top-buttons { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .top-buttons button { min-height: 52px; }
+  .top-now { display: grid; gap: 0; }
+  .top-sep { display: none; }
+  .view-switch { display: none; }
+  /* arrows and dates on one row; Undo, This week and More under them */
+  .calendar-toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; }
+  .calendar-nav, .week-tools { display: contents; }
+  #prevWeekBtn { order: 1; } #weekRangeLabel { order: 2; min-width: 0; font-size: var(--fs-m); align-self: center; } #nextWeekBtn { order: 3; }
+  #undoBtn { order: 4; } #todayWeekBtn { order: 5; } #weekMoreBtn { order: 6; }
+  .palette-strip { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .palette-head { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .sheet-backdrop { place-items: end stretch; padding: 0; }
+  .modal.more-sheet { width: 100%; max-height: 85vh; border-radius: 20px 20px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}
+@media print { .rail, .topbar, .calendar-toolbar { display: none !important; } .app { display: block; } }

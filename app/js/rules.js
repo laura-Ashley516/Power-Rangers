@@ -437,3 +437,17 @@ export function remindersOnIpad(state) {
   if (choice === true || choice === false) return choice;
   return !state.deviceSync?.at;
 }
+
+// "Next: Physiotherapy at 3 pm" at the top (round 3, idea F): the next activity today that has not started yet.
+// One without a set time counts from the start of its time of day. daySchedule = { Morning: [...], ... }.
+export function nextToday(daySchedule, now = new Date()) {
+  const mins = now.getHours() * 60 + now.getMinutes();
+  let best = null;
+  PERIODS.forEach((p) => {
+    (daySchedule?.[p] || []).forEach((a) => {
+      const at = a.time ? toMin(a.time) : PERIOD_TIMES[p].start * 60;
+      if (at > mins && (!best || at < best.at)) best = { a, at, period: p };
+    });
+  });
+  return best;
+}

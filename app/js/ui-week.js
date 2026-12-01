@@ -8,7 +8,7 @@ import { DAYS, PERIODS, ENERGY, DAY_LOAD_LIMIT, setDayLoadLimit } from './config
 import { ctx, commit, change, undo } from './context.js';
 import { checkDay, suggestBalance, splitChanges, daySignature, openWeek, weekFromSeries, sortByTime } from './rules.js';
 import { uid } from './store.js';
-import { $, esc, shape, energyLabel, toast, showModal, showPanelModal, closeModal, orderedDays, dateKey, energyPicker, WEEKLY, CARD_ICON, QUIET_ICON } from './ui-kit.js';
+import { $, esc, shape, energyLabel, toast, showModal, showPanelModal, closeModal, orderedDays, dateKey, currentPeriodIndex, energyPicker, WEEKLY, CARD_ICON, QUIET_ICON } from './ui-kit.js';
 import { isAppointment, isQuiet } from './store.js';
 import { printWeek } from './print.js';
 import { t, tDay, tPeriod, tPeriodHours, periodHours, where, fmtDate, clock, dayInText } from './i18n.js';
@@ -126,6 +126,7 @@ export function renderWeek() {
   last.setDate(last.getDate() + 6);
   $('weekRangeLabel').textContent = `${formatShortDate(first)} – ${first.getMonth() === last.getMonth() ? last.getDate() : formatShortDate(last)}`;
   const todayKey = dateKey(new Date());
+  const nowPi = currentPeriodIndex(new Date()); // the time of day now: outlined in today's column, with a "Now" tag
   const cols = days().map((day, i) => {
     const date = new Date(first);
     date.setDate(first.getDate() + i);
@@ -138,7 +139,8 @@ export function renderWeek() {
  // One row per time of day: the label on the left, then one box per day.
   const rows = PERIODS.map((period, pi) => `<div class="cal-period${pi === PERIODS.length - 1 ? ' row-last' : ''}" role="rowheader">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span><span class="period-hours">${periodHours(period)}</span></div>` + cols.map((c, i) => {
     const list = sortByTime(state.schedule[c.day][period] || []);
-    return `<div class="slot${c.isToday ? ' today' : ''}${i === 6 ? ' col-last' : ''}${pi === PERIODS.length - 1 ? ' row-last' : ''}" id="${slotId(c.day, period)}" data-day="${c.day}" data-period="${period}" role="gridcell" aria-label="${esc(t('{day} {period}: {n} activities. Drop here.', { day: tDay(c.day), period: tPeriod(period), n: list.length }))}">${list.map((a, idx) => renderCard(a, c.day, period, idx, 'scheduled') + (a.energy === 'red' && c.check.restNeeded ? `<div class="rest-hint">${t('then 30 min rest')}</div>` : '')).join('')}</div>`;
+    const now = c.isToday && pi === nowPi;
+    return `<div class="slot${c.isToday ? ' today' : ''}${now ? ' now' : ''}${i === 6 ? ' col-last' : ''}${pi === PERIODS.length - 1 ? ' row-last' : ''}" id="${slotId(c.day, period)}" data-day="${c.day}" data-period="${period}"${now ? ` data-now="${esc(t('Now'))}"` : ''} role="gridcell" aria-label="${esc(t('{day} {period}: {n} activities. Drop here.', { day: tDay(c.day), period: tPeriod(period), n: list.length }))}">${list.map((a, idx) => renderCard(a, c.day, period, idx, 'scheduled') + (a.energy === 'red' && c.check.restNeeded ? `<div class="rest-hint">${t('then 30 min rest')}</div>` : '')).join('')}</div>`;
   }).join('')).join('');
   grid.className = 'cal';
   grid.setAttribute('role', 'grid');
@@ -224,14 +226,15 @@ export function toggleSuggestions(open = !ctx.state.settings.suggestionsOpen) {
 
 export function renderAlerts() {
   const root = $('overloadAlerts');
-  const btn = $('suggestBtn');
   const { over, tips } = ctx.state.settings.alerts ? notes() : { over: [], tips: [] };
   const n = over.length + tips.length;
   const open = !!ctx.state.settings.suggestionsOpen;
-  if (btn) {
-    btn.innerHTML = `${t(open ? 'Hide suggestions' : 'Suggestions')}${n ? ` <span class="nav-count${over.length ? ' warn' : ''}">${n}</span>` : ''}`;
-    btn.setAttribute('aria-expanded', String(open));
-    btn.classList.toggle('has-notes', over.length > 0);
+  // Days over her energy rules: a number on "More" (round 3: the suggestions moved into "More things to do").
+  const cnt = $('moreCount');
+  if (cnt) {
+    cnt.textContent = over.length || '';
+    cnt.classList.toggle('hidden', !over.length);
+    $('weekMoreBtn')?.setAttribute('aria-label', over.length ? t('More ({n} days over your energy rules)', { n: over.length }) : t('More'));
   }
   root.classList.toggle('hidden', !open);
   if (!open) { root.innerHTML = ''; return; }
@@ -346,28 +349,45 @@ export function openAddLeftover() {
   }, { submitLabel: t('Add') });
 }
 
-// ---------- extra actions under "More" (W3C COGA: about 5 main choices per screen) ----------
-
+// ---------- "More things to do" (round 3, idea E) ----------
+// Only the extras, never the main pages: big choices written as sentences, each with a picture and a short
+// explanation, in two groups of 5 or fewer (W3C COGA). On a phone it opens from the bottom.
+const ICON = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+export function moreTiles() {
+  const over = ctx.state.settings.alerts ? notes().over.length : 0;
+  return [
+    { group: 'For my week', items: [
+      ['balance', 'i-feather', t('Make my week lighter'), over ? t('{n} days are over your energy rules. See the suggestions; nothing changes until you choose.', { n: over }) : t('Suggestions for busy days. Nothing changes until you choose.')],
+      ['split', 'i-split', t('Split a task into parts'), t('For example a meal over 3 days')],
+      ['copy', 'i-copy', t('Copy this week to next week'), ''],
+      ['photo', 'i-photo', t('Add from a photo'), t('An appointment card or a paper schedule')],
+      ['print', 'i-print', t('Print'), t('The week, or one day in big letters')],
+    ] },
+    { group: 'For me', items: [
+      ['setup', 'i-heart', t('Make it mine'), t('A few easy questions')],
+      ['energy', 'i-bolt', t('My energy level'), t('What a full day looks like')],
+      ['lang', 'i-globe', ctx.state.settings.lang === 'fr' ? 'English' : 'Français', ''],
+    ] },
+  ];
+}
 export function openWeekMenu() {
-  const modal = showPanelModal(t('More'), `<div class="menu-list">
-    <button type="button" data-menu="setup">${t('Make it mine')}<small>${t('A few easy questions: language, text size, colours, energy, reminders.')}</small></button>
-    <button type="button" data-menu="balance">${t('Suggest a lighter week')}<small>${t('Moves that keep every day within your rules. Nothing changes until you choose.')}</small></button>
-    <button type="button" data-menu="split">${t('Split a task into parts')}<small>${t('For example a meal in 3 parts on 3 days. You can also tap a card and choose “Split into parts”.')}</small></button>
-    <button type="button" data-menu="energy">${t('My energy level')}<small>${t('Build what a full day looks like for you.')}</small></button>
-    <button type="button" data-menu="photo">${t('Add from a photo')}<small>${t('Take a picture of a paper schedule or a note; the planner reads it.')}</small></button>
-    <button type="button" data-menu="copy">${t('Copy this week to next week')}</button>
-    <button type="button" data-menu="print">${t('Print the week')}</button>
-  </div><div class="modal-actions"><button type="button" id="menuClose">${t('Close')}</button></div>`);
+  const groups = moreTiles().map((g) => `<h3 class="more-sub">${t(g.group)}</h3><div class="more-tiles">${g.items.map(([k, ic, title, sub]) =>
+    `<button type="button" class="more-tile" data-menu="${k}"${k === 'lang' ? ` lang="${ctx.state.settings.lang === 'fr' ? 'en' : 'fr'}"` : ''}>${ICON(ic)}<span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div>`).join('');
+  const modal = showPanelModal(t('More things to do'), `${groups}<div class="modal-actions"><button type="button" id="menuClose">${t('Close')}</button></div>`);
+  modal.classList.add('more-sheet');
+  modal.parentElement.classList.add('sheet-backdrop');
   $('menuClose').onclick = closeModal;
   modal.querySelectorAll('[data-menu]').forEach((b) => (b.onclick = () => {
     closeModal();
     const m = b.dataset.menu;
-    if (m === 'balance') openBalance();
+    const ask = (name) => document.dispatchEvent(new CustomEvent(name));
+    if (m === 'balance') { if (ctx.state.settings.alerts && notes().over.length) toggleSuggestions(true); else openBalance(); }
     if (m === 'split') openSplit();
     if (m === 'energy') openEnergyLimit();
     if (m === 'copy') repeatLastWeek();
-    if (m === 'print') printWeek();
-    if (m === 'photo') document.getElementById('photoBtn').click();
-    if (m === 'setup') document.dispatchEvent(new CustomEvent('pwr:setup'));
+    if (m === 'print') ask('pwr:print');
+    if (m === 'photo') ask('pwr:photo');
+    if (m === 'lang') ask('pwr:lang');
+    if (m === 'setup') ask('pwr:setup');
   }));
 }

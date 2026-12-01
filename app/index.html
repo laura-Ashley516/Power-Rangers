@@ -14,27 +14,60 @@
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+<svg class="icon-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r="1"/><circle cx="4.8" cy="12" r="1"/><circle cx="4.8" cy="17.5" r="1"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 9v6M20 11v2"/></symbol>
+<symbol id="i-dev" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M10.5 17.5h3"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.5"/><circle cx="12" cy="17" r=".6"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+<symbol id="i-aft" viewBox="0 0 24 24"><path d="M3 17h18M6.5 17a5.5 5.5 0 0 1 11 0M12 6.5v2M5 10l1.4 1.2M19 10l-1.4 1.2"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5h10a5 5 0 0 1 0 10H12"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3.5h10V8M7 17H4.5v-7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7H17"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M8.5 6l1.5-2.5h4L15.5 6"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-feather" viewBox="0 0 24 24"><path d="M20 4c-7 0-12 5-12 12v4"/><path d="M8 16h6.5c3-2 5.5-6.5 5.5-12"/><path d="M8 12h8"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></symbol>
+<symbol id="i-split" viewBox="0 0 24 24"><path d="M12 3v6M12 9l-6 6v6M12 9l6 6v6"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
 <div class="app">
+<!-- Round 3 (approved Nov 30 2026): the same 5 pages in the same order everywhere. Laptop and iPad landscape: a labelled
+     rail on the left. iPad portrait or split screen (600-899 pt): a narrow rail, icon with its word. Phone (under 600 pt,
+     or a phone on its side): a dock at the bottom. Help sits apart at the bottom of the rail (on a phone: in Settings). -->
+<nav class="rail" aria-label="Main navigation">
+  <div class="rail-logo"><span class="brand-mark"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="rail-name">My Week, My Way</span></div>
+  <button class="navbtn active" data-view="weekly"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg><span class="nav-word">Week</span></button>
+  <button class="navbtn" data-view="activities"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span class="nav-word nav-long">My activities</span><span class="nav-word nav-short">Activities</span></button>
+  <button class="navbtn" data-view="voice"><svg class="i" aria-hidden="true"><use href="#i-note"/></svg><span class="nav-word nav-long">Voice notes</span><span class="nav-word nav-short">Notes</span><span id="voiceCount" class="nav-count hidden"></span></button>
+  <button class="navbtn" data-view="device"><svg class="i" aria-hidden="true"><use href="#i-dev"/></svg><span class="nav-word">Device</span></button>
+  <button class="navbtn" data-view="settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span class="nav-word">Settings</span></button>
+  <div class="rail-foot">
+    <button class="navbtn nav-help" data-view="guide"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span class="nav-word">Help</span></button>
+    <span id="offlineBadge" class="save-line" role="status"></span>
+  </div>
+</nav>
+<div class="app-main">
 <header class="topbar">
-  <div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div><h1>My Week, My Way</h1></div></div>
-  <div class="top-date" aria-hidden="true"><strong id="topDate"></strong><span id="topPeriod"></span></div>
-  <div class="top-actions"><span id="offlineBadge" class="save-line" role="status"></span><button id="wakeIndicator" type="button" class="wake-indicator hidden" role="switch" aria-checked="false"><span class="wake-text"></span><span class="wake-knob" aria-hidden="true"></span></button><button id="undoBtn" type="button">Undo</button><button id="voiceBtn" type="button">Voice note</button><button id="printBtn" type="button">Print</button><button id="langBtn" type="button" class="lang-btn" lang="fr">Français</button></div>
+  <div class="top-date"><strong id="topDate"></strong><span class="top-now" id="topNow"></span><span class="save-line save-copy" aria-hidden="true"></span></div>
+  <div class="top-actions"><button id="wakeIndicator" type="button" class="wake-indicator hidden" role="switch" aria-checked="false"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span class="wake-text"></span><span class="wake-knob" aria-hidden="true"></span></button><span class="top-buttons"><button id="voiceBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Voice note</span></button><button id="weeklyAddActivity" type="button" class="primary"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New activity</span></button></span></div>
 </header>
-<div class="layout">
-<nav class="sidebar" aria-label="Main navigation">
-  <button class="navbtn active" data-view="weekly">Week</button>
-  <button class="navbtn" data-view="activities">My activities</button>
-  <button class="navbtn" data-view="voice">Voice notes <span id="voiceCount" class="nav-count hidden"></span></button>
-  <button class="navbtn" data-view="device">Reminder device</button>
-  <button class="navbtn" data-view="settings">Settings</button>
-  <button class="navbtn" data-view="guide">Help</button>
-  </nav>
 <main class="main-panel">
 <div id="demoBanner" class="demo-banner hidden" role="status"><span>Demo mode: an example week. Your own planner is safe and comes back when demo mode is off.</span><button type="button" id="demoReset" class="small">Start the demo again</button><button type="button" id="demoExit" class="small">Leave demo mode</button></div>
 <section id="weeklyView" class="view" aria-labelledby="weekTitle">
   <div class="calendar-toolbar" aria-label="Week navigation and actions">
-    <div class="view-switch" role="group" aria-label="Show"><button type="button" data-layout="week" aria-pressed="true">Week</button><button type="button" data-layout="day" aria-pressed="false">One day</button></div><div class="calendar-nav"><h2 id="weekTitle" class="sr-only">My week</h2><button id="prevWeekBtn" aria-label="Previous week">←</button><button id="todayWeekBtn">This week</button><button id="nextWeekBtn" aria-label="Next week">→</button><span id="weekRangeLabel" aria-live="polite">This week</span></div>
-    <div class="week-actions"><button id="weeklyAddActivity" class="primary">New activity</button><button id="photoBtn">Add from a photo</button><button id="suggestBtn" aria-expanded="false" aria-controls="overloadAlerts">Suggestions</button><button id="weekMoreBtn">More</button></div>
+    <div class="view-switch" role="group" aria-label="Show"><button type="button" data-layout="week" aria-pressed="true">Week</button><button type="button" data-layout="day" aria-pressed="false">One day</button></div>
+    <div class="calendar-nav"><h2 id="weekTitle" class="sr-only">My week</h2><button id="prevWeekBtn" class="round" aria-label="Previous week"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button><span id="weekRangeLabel" aria-live="polite">This week</span><button id="nextWeekBtn" class="round" aria-label="Next week"><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></button><button id="todayWeekBtn">This week</button></div>
+    <div class="week-tools"><button id="undoBtn" type="button" disabled><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button><button id="weekMoreBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg><span>More</span><span id="moreCount" class="nav-count warn hidden"></span></button></div>
   </div>
   <div id="voiceBanner" role="status" aria-live="polite"></div>
   <div id="reminderBanner" role="alert"></div>
@@ -93,7 +126,7 @@
   <div class="footer-note">Bluetooth and Wi-Fi messages follow docs/protocol.md (v1; Bluetooth also accepts the first-try v0 firmware).</div>
 </section>
 <section id="settingsView" class="view hidden">
-  <div class="viewhead"><div><h2>Settings</h2><p>Make the planner comfortable to look at and use.</p></div><div class="row"><button class="primary" id="setupBtn" type="button">Make it mine</button></div></div>
+  <div class="viewhead"><div><h2>Settings</h2><p>Make the planner comfortable to look at and use.</p></div><div class="row"><button class="primary" id="setupBtn" type="button">Make it mine</button><button type="button" class="settings-help" data-go="guide">Help</button></div></div>
   <div class="two-col">
   <div class="panel"><h3>Look</h3>
     <div class="field"><label for="langSelect">Language</label><select id="langSelect"><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></div>

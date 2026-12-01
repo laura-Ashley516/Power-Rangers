@@ -3,7 +3,21 @@
 Hardware (pins, flashing, the device's own code) is the hardware team's part and is not listed here.
 Already working (tested on her iPad): "Hey Jarvis" listening, device sync over Wi-Fi and Bluetooth.
 
-## Ready in 0.10.4 (Nov 30, on the project-structure branch; not pushed, not published)
+## Ready in 0.11.0: round 3 look (Nov 30, on the project-structure branch; not pushed, not published)
+
+- Same 5 pages, same order, same words and icons on every screen (Week, My activities, Voice notes, Device, Settings); Help apart.
+- 900 pt and wider (laptop, iPad landscape): labelled rail on the left; Help and "Saved" at the bottom of the rail.
+- 600 to 899 pt (iPad portrait, split screen): narrow rail, icon with its word; "Saved" under the date.
+- Phone (under 600 pt, or under 480 pt high): dock at the bottom, opens on one day; Help is a button in Settings.
+- Top: the day in words, the time of day with its hours, "Next: Physiotherapy at 3 pm"; "Hey Cal" switch, Voice note, New activity.
+- Week row: Week / One day, arrows and dates, This week (grey on this week), Undo (grey when nothing to undo), More.
+- "More things to do": For my week (lighter week, split, copy, photo, print) and For me (Make it mine, energy, Français/English).
+  A number on More when days are over the energy rules. Print prints the week, or the day on One day / a phone.
+- Today's current time of day is outlined in the week with a "Now" tag.
+- 237 tests pass; French complete; checked at 1440x900, 1180x820, 820x1180, 390x844 and 844x390 in the browser pane.
+- Still to check on her iPad: the look at her text size, and the phone on a real phone.
+
+## Published in 0.10.4 (Nov 30: pushed to the project-structure branch and on the test site)
 - **Microphone asks once per opening**: "Hey Cal" and the voice-note recorder share one microphone, kept while the
   planner is open (also while the screen is off). Fixed a bug that asked a second time after the first tap.
 - **"Hey Cal" switch at the top**, always there: on or off in one tap. Blocked microphone → off, and Help opens.

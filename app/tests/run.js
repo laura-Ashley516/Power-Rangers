@@ -519,5 +519,27 @@ console.log('\nHours and 30-minute reminders (0.10.4)');
   check('“Remind me” unticked: no reminder', !r.some((x) => x.time === '16:00'));
 }
 
+console.log('\nRound 3: what comes next, the More sheet, the screen sizes (0.11.0)');
+{
+  const { nextToday } = await import('../js/rules.js');
+  const day = { Morning: [{ id: 'w', name: 'Walk', energy: 'green' }], Afternoon: [{ id: 'p', name: 'Physio', energy: 'yellow', time: '15:00' }], Evening: [{ id: 'm', name: 'Music', energy: 'yellow' }] };
+  const at = (h, m = 0) => new Date(2026, 10, 30, h, m);
+  check('before 9 am, next is the morning walk', nextToday(day, at(8, 10))?.a.name === 'Walk');
+  check('at 1:30 pm, next is Physio at 3 pm', nextToday(day, at(13, 30))?.a.name === 'Physio');
+  check('at 4 pm, next is the evening activity', nextToday(day, at(16))?.a.name === 'Music' && nextToday(day, at(16)).period === 'Evening');
+  check('after 6 pm, nothing else today', nextToday(day, at(18, 5)) === null);
+  check('an empty day has nothing next', nextToday(undefined, at(10)) === null);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const pages = [...html.matchAll(/class="navbtn[^"]*" data-view="(\w+)"/g)].map((m) => m[1]);
+  check('the same 5 pages in the same order, Help apart', pages.join() === 'weekly,activities,voice,device,settings,guide');
+  check('Undo is always on the page (grey when there is nothing to undo)', /id="undoBtn"[^>]*disabled/.test(html));
+  check('no Print, Français, photo or Suggestions buttons left in the top bar', !/id="(printBtn|langBtn|photoBtn|suggestBtn)"/.test(html));
+  const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  check('narrow rail under 900 pt, dock under 600 pt or 480 pt high', css.includes('@media (max-width: 899px)') && css.includes('@media (max-width: 599px), (max-height: 479px)'));
+  const src = readFileSync(new URL('../js/ui-week.js', import.meta.url), 'utf8');
+  const groups = src.slice(src.indexOf('export function moreTiles'), src.indexOf('export function openWeekMenu')).split('group:').slice(1).map((g) => (g.match(/\['\w+', 'i-/g) || []).length);
+  check('“More things to do”: two groups of 5 or fewer', groups.length === 2 && groups.every((n) => n > 0 && n <= 5));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
