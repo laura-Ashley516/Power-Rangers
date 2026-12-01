@@ -135,7 +135,7 @@ export function renderWeek() {
   });
   // Header row: an empty corner over the period column, then one header per day (big date, like a wall calendar).
   // Tapping a day's header opens it in "One day" below.
- const head = '<div class="cal-corner" aria-hidden="true"></div>' + cols.map((c, i) => `<div class="cal-head${c.isToday ? ' today' : ''}${c.check.over ? ' over' : ''}${i === 6 ? ' col-last' : ''}" role="columnheader"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${tDay(c.day)}</span><span class="day-num">${c.date.getDate()}</span><span class="day-date">${c.isToday ? `<b class="today-word">${t('Today')}</b>` : fmtDate(c.date, { month: 'short' })}</span></button><button type="button" class="read-day-btn" data-read-day="${c.day}" aria-label="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}" title="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}">🗣️</button>${budgetHtml(c.check)}</div>`).join('');
+ const head = '<div class="cal-corner" aria-hidden="true"></div>' + cols.map((c, i) => `<div class="cal-head${c.isToday ? ' today' : ''}${c.check.over ? ' over' : ''}${i === 6 ? ' col-last' : ''}" role="columnheader"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${tDay(c.day)}</span><span class="day-num">${c.date.getDate()}</span><span class="day-date">${c.isToday ? `<b class="today-word">${t('Today')}</b>` : fmtDate(c.date, { month: 'short' })}</span></button><button type="button" class="read-day-btn" data-read-day="${c.day}" aria-label="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}" title="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}"><svg class="i" aria-hidden="true"><use href="#i-speak"/></svg><span>${t('Read')}</span></button>${budgetHtml(c.check)}</div>`).join('');
  // One row per time of day: the label on the left, then one box per day.
   const rows = PERIODS.map((period, pi) => `<div class="cal-period${pi === PERIODS.length - 1 ? ' row-last' : ''}" role="rowheader">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span><span class="period-hours">${periodHours(period)}</span></div>` + cols.map((c, i) => {
     const list = sortByTime(state.schedule[c.day][period] || []);
@@ -330,13 +330,22 @@ export function openSplit(opts = {}) {
   }, { submitLabel: t('Add the parts') });
 }
 
+// The planner's own question (not the browser's), and Undo afterwards (critique Nov 30).
 export function repeatLastWeek() {
-  if (!confirm(t('Copy this week to next week, one-time activities too? What is planned next week now is replaced. You can still change it afterwards.'))) return;
-  const copy = JSON.parse(JSON.stringify(ctx.state.schedule));
-  DAYS.forEach((d) => PERIODS.forEach((p) => copy[d][p].forEach((a) => { a.id = uid(); delete a.voiceNew; })));
-  commit({ ...ctx.state, weeks: { ...(ctx.state.weeks || {}), [weekKey(ctx.weekOffset + 1)]: copy } });
-  changeWeek(ctx.weekOffset + 1);
-  toast(t('Next week starts as a copy of this week.'));
+  showPanelModal(t('Copy this week to next week?'), `<p>${t('Everything planned this week, one-time activities too, is copied to next week. What is planned next week now is replaced. You can undo it.')}</p><div class="modal-actions"><button type="button" id="copyCancel">${t('Cancel')}</button><button type="button" class="primary" id="copyGo">${t('Copy to next week')}</button></div>`);
+  $('copyCancel').onclick = closeModal;
+  $('copyGo').onclick = () => {
+    closeModal();
+    const key = weekKey(ctx.weekOffset + 1);
+    const before = JSON.parse(JSON.stringify(ctx.state.weeks?.[key] || weekFromSeries(ctx.state.series)));
+    const copy = JSON.parse(JSON.stringify(ctx.state.schedule));
+    DAYS.forEach((d) => PERIODS.forEach((p) => copy[d][p].forEach((a) => { a.id = uid(); delete a.voiceNew; })));
+    commit({ ...ctx.state, weeks: { ...(ctx.state.weeks || {}), [key]: copy } });
+    changeWeek(ctx.weekOffset + 1); // shows next week (and starts a fresh Undo list for it)
+    ctx.undoStack = [{ type: 'snapshot', state: JSON.parse(JSON.stringify({ ...ctx.state, schedule: before })) }];
+    commit({ ...ctx.state }); // the Undo button turns on
+    toast(t('Next week starts as a copy of this week.'), 6000, { label: t('Undo'), run: undo });
+  };
 }
 
 // "Add for later": a quick form for the tray.
@@ -356,27 +365,30 @@ const ICON = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></sv
 export function moreTiles() {
   const over = ctx.state.settings.alerts ? notes().over.length : 0;
   return [
+    // Two groups of 4: a 2-column grid with no gaps (critique Nov 30).
     { group: 'For my week', items: [
       ['balance', 'i-feather', t('Make my week lighter'), over ? t('{n} days are over your energy rules. See the suggestions; nothing changes until you choose.', { n: over }) : t('Suggestions for busy days. Nothing changes until you choose.')],
       ['split', 'i-split', t('Split a task into parts'), t('For example a meal over 3 days')],
-      ['copy', 'i-copy', t('Copy this week to next week'), ''],
+      ['copy', 'i-copy', t('Copy this week to next week'), t('Replaces what is planned next week. You can undo it.')],
       ['photo', 'i-photo', t('Add from a photo'), t('An appointment card or a paper schedule')],
-      ['print', 'i-print', t('Print'), t('The week, or one day in big letters')],
     ] },
     { group: 'For me', items: [
       ['setup', 'i-heart', t('Make it mine'), t('A few easy questions')],
       ['energy', 'i-bolt', t('My energy level'), t('What a full day looks like')],
-      ['lang', 'i-globe', ctx.state.settings.lang === 'fr' ? 'English' : 'Français', ''],
+      ['print', 'i-print', t('Print'), t('The week, or one day in big letters')],
+      ['lang', 'i-globe', ctx.state.settings.lang === 'fr' ? 'English' : 'Français', ctx.state.settings.lang === 'fr' ? 'Show the planner in English' : 'Voir le planificateur en français'],
     ] },
   ];
 }
 export function openWeekMenu() {
   const groups = moreTiles().map((g) => `<h3 class="more-sub">${t(g.group)}</h3><div class="more-tiles">${g.items.map(([k, ic, title, sub]) =>
     `<button type="button" class="more-tile" data-menu="${k}"${k === 'lang' ? ` lang="${ctx.state.settings.lang === 'fr' ? 'en' : 'fr'}"` : ''}>${ICON(ic)}<span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div>`).join('');
-  const modal = showPanelModal(t('More things to do'), `${groups}<div class="modal-actions"><button type="button" id="menuClose">${t('Close')}</button></div>`);
+  // Close sits at the top, so it is always in view, also on a phone where the sheet scrolls.
+  const modal = showPanelModal(t('More things to do'), `<button type="button" class="more-close" id="menuClose">${t('Close')}</button>${groups}`);
   modal.classList.add('more-sheet');
   modal.parentElement.classList.add('sheet-backdrop');
   $('menuClose').onclick = closeModal;
+  modal.querySelector('.more-tile')?.focus({ preventScroll: true }); // focus moves into the sheet
   modal.querySelectorAll('[data-menu]').forEach((b) => (b.onclick = () => {
     closeModal();
     const m = b.dataset.menu;

@@ -97,7 +97,7 @@ const TOUR_STEPS = [
   { el: '#weekGrid', view: 'weekly', title: 'Your week', text: 'This is your week. Morning, Afternoon, and Evening are the times of day.' },
   { el: '#weeklyAddActivity', view: 'weekly', title: 'New activity', text: 'Add a new activity here. Write its name, choose its energy and a day.' },
   { el: '#weekMoreBtn', view: 'weekly', title: 'More', text: 'More has extra tools, like My energy level, where you build what a full day looks like for you.' },
-  { el: '.read-day-btn', view: 'weekly', title: 'Hear a day', text: 'Tap this small speaker to hear that day read aloud.' },
+  { el: '.read-day-btn', view: 'weekly', title: 'Hear a day', text: 'Tap “Read” under a day to hear that day read aloud.' },
   { el: '#voiceBtn', view: 'weekly', title: 'Voice note', text: 'Say what to change. The planner will ask before it changes anything.' },
 ];
 

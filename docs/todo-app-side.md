@@ -3,7 +3,24 @@
 Hardware (pins, flashing, the device's own code) is the hardware team's part and is not listed here.
 Already working (tested on her iPad): "Hey Jarvis" listening, device sync over Wi-Fi and Bluetooth.
 
-## Ready in 0.11.0: round 3 look (Nov 30, on the project-structure branch; not pushed, not published)
+## Ready in 0.11.1: critique fixes (Nov 30, on the project-structure branch; not pushed, not published)
+
+Impeccable critique of 0.11.0: 27/40. All 5 issues fixed:
+- Activity names no longer break mid-word on the iPad held sideways: the narrow rail (icon + word) is used up to
+  1279 pt, and the week's spacing follows the week's own width. Checked at 1180x820: every word fits whole.
+  iPad portrait (7 columns in about 690 pt) still has to split very long words like "Physiotherapy", as before.
+- The listening switch says plain words ("Listening: off" / "Listening") until "Hey Cal" is trained; never the
+  test word. On a phone: an ear icon and "On"/"Off". It now changes language with the rest of the page.
+- Same page names on every screen ("My activities", "Voice notes"); Undo and More always side by side on the right;
+  Week / One day is 48 pt; "Saved" sits under the date on every screen.
+- More things to do: two groups of 4, Close at the top, focus moves into the sheet. "Copy this week to next week"
+  says it replaces next week, asks in the planner (not the browser), and can be undone (tested: Undo puts next
+  week back exactly).
+- 48 pt: "Read" under each day (drawn speaker + word, was an emoji), Listening switch, My activities arrows,
+  small buttons, time-of-day chips; phone menu words 14 px.
+- 243 tests pass; French complete; checked at 1440x900, 1180x820, 820x1180 and 390x844.
+
+## Published in 0.11.0: round 3 look (Nov 30: pushed to the project-structure branch and on the test site)
 
 - Same 5 pages, same order, same words and icons on every screen (Week, My activities, Voice notes, Device, Settings); Help apart.
 - 900 pt and wider (laptop, iPad landscape): labelled rail on the left; Help and "Saved" at the bottom of the rail.

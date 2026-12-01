@@ -21,7 +21,7 @@ import { preload, onStatus, setGpu } from './voice/transcribe.js';
 import { onNotesChanged } from './voice/notes.js';
 import { t, tDay, dayInText, setLang, translatePage, fmtDate, fmtTime, tPeriod, clock, periodHours, thisPeriod } from './i18n.js';
 import { startReminders, checkReminders, redrawReminder, appRemindersOn } from './reminders.js';
-import { initWakeWord, setWakeWord } from './voice/wakeword.js';
+import { initWakeWord, setWakeWord, redrawWakeSwitch } from './voice/wakeword.js';
 import { openPhoto } from './photo.js';
 import { maybeStartTutorial, openTutorial, startLiveTour } from './tutorial.js';
 import { openSetup } from './setup.js';
@@ -192,6 +192,7 @@ const setLanguage = (lang) => {
   updateCount();
   redrawReminder();
   renderSafety();
+  redrawWakeSwitch();
 };
 $('setupBtn').onclick = startSetup;
 $('helpSetupBtn').onclick = startSetup;

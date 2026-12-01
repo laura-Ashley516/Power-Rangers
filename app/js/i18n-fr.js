@@ -863,4 +863,17 @@ export const FR = {
   'Activities': 'Activités',
   'Notes': 'Notes',
   'Device': 'Appareil',
+  // Critique fixes (0.11.1)
+  'Read': 'Lire',
+  'Copy this week to next week?': 'Copier cette semaine dans la semaine prochaine ?',
+  'Everything planned this week, one-time activities too, is copied to next week. What is planned next week now is replaced. You can undo it.': 'Tout ce qui est prévu cette semaine, même les activités d’une seule fois, est copié dans la semaine prochaine. Ce qui est prévu la semaine prochaine est remplacé. Vous pouvez annuler.',
+  'Copy to next week': 'Copier dans la semaine prochaine',
+  'Replaces what is planned next week. You can undo it.': 'Remplace ce qui est prévu la semaine prochaine. Vous pouvez annuler.',
+  'Listening: off': 'Écoute : arrêtée',
+  'Tap to start listening': 'Touchez pour écouter',
+  'Listening': 'À l’écoute',
+  'Listening: paused': 'Écoute : en pause',
+  'On': 'Oui',
+  'Off': 'Non',
+  'Tap “Read” under a day to hear that day read aloud.': 'Touchez « Lire » sous un jour pour l’entendre lu à voix haute.',
 };

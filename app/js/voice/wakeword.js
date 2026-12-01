@@ -156,6 +156,7 @@ export function pauseListening(on) {
 }
 
 // The switch at the top: always shown (when this browser can listen), on or off in one tap.
+export const redrawWakeSwitch = () => renderIndicator(); // after a change of language
 function renderIndicator(text) {
   const el = $('wakeIndicator');
   if (!el) return;
@@ -164,10 +165,15 @@ function renderIndicator(text) {
   const on = !!ctx.state?.settings.wakeWord;
   el.setAttribute('aria-checked', on);
   const w = { word: wakeWordLabel() };
-  el.querySelector('.wake-text').textContent = !on ? t('“{word}” off', w)
+  // Until "Hey Cal" is trained, the switch says plain words: it never shows the test word, which is not the word
+  // in her printed guide (critique Nov 30). The test word is only named in Settings.
+  const plain = wakeWordIsTest();
+  el.querySelector('.wake-text').textContent = !on ? (plain ? t('Listening: off') : t('“{word}” off', w))
     : text || (blocked && !audio ? t('Microphone blocked: tap for help')
-    : (needsTap && !audio) || needsResume ? t('Tap to listen for “{word}”', w)
-    : audio && !paused ? t('Listening for “{word}”', w) : t('“{word}” paused', w));
+    : (needsTap && !audio) || needsResume ? (plain ? t('Tap to start listening') : t('Tap to listen for “{word}”', w))
+    : audio && !paused ? (plain ? t('Listening') : t('Listening for “{word}”', w)) : (plain ? t('Listening: paused') : t('“{word}” paused', w)));
+  const short = el.querySelector('.wake-short'); // the phone shows a short word next to the ear
+  if (short) short.textContent = on ? t('On') : t('Off');
   el.classList.toggle('on', on);
   el.classList.toggle('live', on && !!audio && !paused && !needsResume);
 }

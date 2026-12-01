@@ -38,6 +38,8 @@
 <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/></symbol>
 <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
 <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></symbol>
+<symbol id="i-ear" viewBox="0 0 24 24"><path d="M7 9.5a5 5 0 0 1 10 0c0 3-2.5 3.6-3.4 5.6-.6 1.4-.9 4.4-3.6 4.4a2.6 2.6 0 0 1-2.6-2.4"/><path d="M10 9.8a2 2 0 0 1 4 0c0 1-1 1.5-1.5 2"/></symbol>
+<symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 </svg>
 <div class="app">
@@ -47,8 +49,8 @@
 <nav class="rail" aria-label="Main navigation">
   <div class="rail-logo"><span class="brand-mark"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="rail-name">My Week, My Way</span></div>
   <button class="navbtn active" data-view="weekly"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg><span class="nav-word">Week</span></button>
-  <button class="navbtn" data-view="activities"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span class="nav-word nav-long">My activities</span><span class="nav-word nav-short">Activities</span></button>
-  <button class="navbtn" data-view="voice"><svg class="i" aria-hidden="true"><use href="#i-note"/></svg><span class="nav-word nav-long">Voice notes</span><span class="nav-word nav-short">Notes</span><span id="voiceCount" class="nav-count hidden"></span></button>
+  <button class="navbtn" data-view="activities"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span class="nav-word">My activities</span></button>
+  <button class="navbtn" data-view="voice"><svg class="i" aria-hidden="true"><use href="#i-note"/></svg><span class="nav-word">Voice notes</span><span id="voiceCount" class="nav-count hidden"></span></button>
   <button class="navbtn" data-view="device"><svg class="i" aria-hidden="true"><use href="#i-dev"/></svg><span class="nav-word">Device</span></button>
   <button class="navbtn" data-view="settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span class="nav-word">Settings</span></button>
   <div class="rail-foot">
@@ -59,7 +61,7 @@
 <div class="app-main">
 <header class="topbar">
   <div class="top-date"><strong id="topDate"></strong><span class="top-now" id="topNow"></span><span class="save-line save-copy" aria-hidden="true"></span></div>
-  <div class="top-actions"><button id="wakeIndicator" type="button" class="wake-indicator hidden" role="switch" aria-checked="false"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span class="wake-text"></span><span class="wake-knob" aria-hidden="true"></span></button><span class="top-buttons"><button id="voiceBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Voice note</span></button><button id="weeklyAddActivity" type="button" class="primary"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New activity</span></button></span></div>
+  <div class="top-actions"><button id="wakeIndicator" type="button" class="wake-indicator hidden" role="switch" aria-checked="false"><svg class="i" aria-hidden="true"><use href="#i-ear"/></svg><span class="wake-text"></span><span class="wake-short" aria-hidden="true"></span><span class="wake-knob" aria-hidden="true"></span></button><span class="top-buttons"><button id="voiceBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Voice note</span></button><button id="weeklyAddActivity" type="button" class="primary"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New activity</span></button></span></div>
 </header>
 <main class="main-panel">
 <div id="demoBanner" class="demo-banner hidden" role="status"><span>Demo mode: an example week. Your own planner is safe and comes back when demo mode is off.</span><button type="button" id="demoReset" class="small">Start the demo again</button><button type="button" id="demoExit" class="small">Leave demo mode</button></div>

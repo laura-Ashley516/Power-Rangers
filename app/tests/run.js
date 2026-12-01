@@ -541,5 +541,19 @@ console.log('\nRound 3: what comes next, the More sheet, the screen sizes (0.11.
   check('“More things to do”: two groups of 5 or fewer', groups.length === 2 && groups.every((n) => n > 0 && n <= 5));
 }
 
+console.log('\nCritique fixes (0.11.1)');
+{
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  const week = readFileSync(new URL('../js/ui-week.js', import.meta.url), 'utf8');
+  const wake = readFileSync(new URL('../js/voice/wakeword.js', import.meta.url), 'utf8');
+  check('the same page names on every screen (no short names)', !/nav-short|nav-long/.test(html + css) && html.includes('>My activities<') && html.includes('>Voice notes<'));
+  check('narrow rail up to 1279 pt, so the week keeps its width on the iPad', css.includes('@media (max-width: 1279px)') && css.includes('container: week / inline-size'));
+  check('“Read” is a drawn icon and a word, not an emoji', !week.includes('🗣️') && week.includes("t('Read')"));
+  check('More: two groups of 4', (week.slice(week.indexOf('export function moreTiles'), week.indexOf('export function openWeekMenu')).match(/\['\w+', 'i-/g) || []).length === 8);
+  check('Copy this week asks in the planner and can be undone', !week.slice(week.indexOf('export function repeatLastWeek')).split('export function')[1].includes('confirm(') && week.includes("type: 'snapshot'"));
+  check('the switch never shows the test word', wake.includes("plain ? t('Listening: off')"));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
