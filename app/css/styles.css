@@ -691,8 +691,8 @@ body[data-theme="dim"] .period-chip.p-evening { background: #352d47; }
    Round 3 frame (approved Nov 30 2026): ideas D + E + F together.
    The same 5 pages, in the same order, with the same words and icons on every screen; only their place changes
    (the method Apple and Google both use):
-   - 1280 pt and wider (laptop): a labelled rail on the left, Help apart at the bottom.
-   - 600 to 1279 pt (iPad landscape and portrait, split screen): a narrow rail, the icon with its word underneath.
+   - 600 pt and wider (laptop, iPad both ways, split screen): a slim rail, the icon with its word underneath,
+     Help apart at the bottom.
    - under 600 pt, or under 480 pt high (phone, phone on its side): a dock at the bottom; the phone opens on today.
    Nothing appears or disappears: Undo stays in its place (grey when there is nothing to undo).
    ========================================================================== */
@@ -702,15 +702,15 @@ body[data-theme="dim"] .period-chip.p-evening { background: #352d47; }
 .app { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
 .app-main { min-width: 0; width: 100%; max-width: 1500px; padding: 16px max(24px, env(safe-area-inset-right)) 48px 24px; }
 
-.rail { position: sticky; top: 0; height: 100vh; height: 100dvh; width: 220px; display: flex; flex-direction: column; gap: 4px;
-  padding: 18px 12px calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); overflow-y: auto;
+.rail { position: sticky; top: 0; height: 100vh; height: 100dvh; width: 176px; display: flex; flex-direction: column; gap: 4px;
+  padding: 16px 8px calc(14px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); overflow-y: auto; /* 176 pt: more room for the week on a computer (Nov 30) */
   background: color-mix(in srgb, var(--surface-2) 50%, var(--bg)); border-right: 1px solid var(--line); }
-.rail-logo { display: flex; align-items: center; gap: 10px; padding: 2px 6px 18px; font-weight: 650; line-height: 1.15; text-wrap: balance; }
-.brand-mark { width: 40px; height: 40px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
-.brand-mark .i { width: 22px; height: 22px; stroke-width: 2.6; }
-.navbtn { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 12px;
+.rail-logo { display: flex; align-items: center; gap: 8px; padding: 2px 4px 14px; font-size: .9em; font-weight: 650; line-height: 1.15; text-wrap: balance; }
+.brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+.brand-mark .i { width: 19px; height: 19px; stroke-width: 2.6; }
+.navbtn { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 10px; font-size: .94em;
   border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-weight: 400; text-align: left; }
-.navbtn .i { width: 1.4em; height: 1.4em; }
+.navbtn .i { width: 1.3em; height: 1.3em; }
 .navbtn:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
 .navbtn.active, .navbtn.active:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); font-weight: 650; }
 .navbtn.active .i { color: var(--accent); stroke-width: 2.1; }
@@ -758,9 +758,10 @@ button.round { min-width: 48px; padding: 0; }
 .more-tile .i { width: 1.5em; height: 1.5em; color: var(--accent); }
 .more-tile small { display: block; margin-top: 3px; font-size: var(--fs-s); font-weight: 400; color: var(--muted); }
 
-/* Up to 1279 pt (iPad landscape 1180, iPad portrait, split screen): the narrow rail, icon with its word, so the
-   week keeps the width it needs (critique Nov 30). */
-@media (max-width: 1279px) {
+/* Every screen from 600 pt (laptop, iPad landscape and portrait, split screen): the slim rail, icon with its word,
+   so the week keeps the width it needs (critique Nov 30; slim on computers too, team request Nov 30). The labelled
+   rail above stays as the base the slim one is built on. */
+@media all {
   .rail { width: 96px; padding: 14px 6px calc(14px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
   .rail-logo { justify-content: center; padding: 2px 0 14px; }
   .rail-name { display: none; }

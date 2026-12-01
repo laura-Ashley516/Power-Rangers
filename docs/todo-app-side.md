@@ -3,7 +3,13 @@
 Hardware (pins, flashing, the device's own code) is the hardware team's part and is not listed here.
 Already working (tested on her iPad): "Hey Jarvis" listening, device sync over Wi-Fi and Bluetooth.
 
-## Ready in 0.11.2: critique 2 fixes (Nov 30, on the project-structure branch; not pushed, not published)
+## Published in 0.11.3: slim menu on computers (Nov 30: pushed to the project-structure branch and on the test site)
+
+- Team request: the left menu took too much room on a computer. Every screen from 600 pt now uses the slim menu
+  (96 pt, icon with its word, 48 pt buttons), the same as on the iPad. The week gets about 140 pt more width at
+  1440x900. Phones keep the dock at the bottom.
+
+## Published in 0.11.2: critique 2 fixes (Nov 30: pushed to the project-structure branch and on the test site)
 
 Second Impeccable critique of 0.11.1: 25/40 (wider scope than the first). All 5 issues fixed, plus Settings:
 - My activities: every activity in view, no arrows, in energy order (easy, moderate, high, rest). On a phone the list

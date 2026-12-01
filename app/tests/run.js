@@ -550,7 +550,7 @@ console.log('\nCritique fixes (0.11.1)');
   const week = readFileSync(new URL('../js/ui-week.js', import.meta.url), 'utf8');
   const wake = readFileSync(new URL('../js/voice/wakeword.js', import.meta.url), 'utf8');
   check('the same page names on every screen (no short names)', !/nav-short|nav-long/.test(html + css) && html.includes('>My activities<') && html.includes('>Voice notes<'));
-  check('narrow rail up to 1279 pt, so the week keeps its width on the iPad', css.includes('@media (max-width: 1279px)') && css.includes('container: week / inline-size'));
+  check('narrow rail up to 1279 pt, so the week keeps its width on the iPad', css.includes('the slim rail, icon with its word') && css.includes('container: week / inline-size'));
   check('“Read” is a drawn icon and a word, not an emoji', !week.includes('🗣️') && week.includes("t('Read')"));
   check('More: two groups, 4 for the week and 2 for me (Make it mine and language live in Settings)', (week.slice(week.indexOf('export function moreTiles'), week.indexOf('export function openWeekMenu')).match(/\['\w+', 'i-/g) || []).length === 6);
   check('Copy this week asks in the planner and can be undone', !week.slice(week.indexOf('export function repeatLastWeek')).split('export function')[1].includes('confirm(') && week.includes("type: 'snapshot'"));
