@@ -56,9 +56,10 @@ export function clock(hhmm) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
   if (!m) return '';
   const h = Number(m[1]), min = m[2];
-  if (lang === 'fr') return `${h} h ${min === '00' ? '' : min}`.trim();
+  // A non-breaking space keeps "1 pm" / "13 h 30" on one line in narrow columns (critique Nov 30).
+  if (lang === 'fr') return `${h}\u00a0h${min === '00' ? '' : '\u00a0' + min}`;
   const h12 = h % 12 || 12;
-  return `${h12}${min === '00' ? '' : ':' + min} ${h < 12 ? 'am' : 'pm'}`;
+  return `${h12}${min === '00' ? '' : ':' + min}\u00a0${h < 12 ? 'am' : 'pm'}`;
 }
 
 // The hours of a time of day, next to its name (client feedback, Nov 30 2026): "9 am – 1 pm", "9 h – 13 h".
@@ -67,7 +68,7 @@ export function periodHours(p) {
   const pt = PERIOD_TIMES[p];
   if (!pt) return '';
   const a = clock(`${pt.start}:00`), b = clock(`${pt.end}:00`);
-  return `${a} – ${b}`;
+  return `${a}\u00a0– ${b}`; // the line may break only after the dash
 }
 // "Afternoon, 1 pm – 6 pm" (lists where she picks a time of day).
 export const tPeriodHours = (p) => `${tPeriod(p)}, ${periodHours(p)}`;

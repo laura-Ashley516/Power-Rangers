@@ -876,4 +876,17 @@ export const FR = {
   'On': 'Oui',
   'Off': 'Non',
   'Tap “Read” under a day to hear that day read aloud.': 'Touchez « Lire » sous un jour pour l’entendre lu à voix haute.',
+  // Critique 2 fixes (0.11.2)
+  'Could not save. Keep the planner open and try your change again, or save a backup in Settings.': 'Impossible d’enregistrer. Gardez le planificateur ouvert et refaites votre changement, ou enregistrez une copie dans Réglages.',
+  'Saved just now': 'Enregistré à l’instant',
+  'Saved at {time}': 'Enregistré à {time}',
+  'Device: has your planner from {time}': 'Appareil : a votre planificateur de {time}',
+  'Night': 'Nuit',
+  'Early morning': 'Tôt le matin',
+  'Morning starts at {time}': 'Le matin commence à {time}',
+  'Whole week': 'Toute la semaine',
+  'Drag one into a day, or tap it, then tap a time of day.': 'Glissez-en une dans un jour, ou touchez-la, puis touchez un moment de la journée.',
+  'Choose what opens when you start the planner. You can still switch with Whole week | One day at the top.': 'Choisissez ce qui s’ouvre au démarrage. Vous pouvez toujours changer avec Toute la semaine | Une journée en haut.',
+  'For the team': 'Pour l’équipe',
+  'Test and demo options. Not needed day to day.': 'Options d’essai et de démonstration. Pas utiles au quotidien.',
 };

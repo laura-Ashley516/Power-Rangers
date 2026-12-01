@@ -264,7 +264,7 @@ check('the "My activities" box is in the week screen', !!box && html.includes('i
 check('the box is always visible (not hidden)', !!box && !/class="[^"]*\bhidden\b/.test(box));
 check('the week screen opens first', /<section id="weeklyView" class="view"/.test(html) && !html.includes('id="todayView"'));
 check('One day is a layout of the main schedule screen, chosen at the top (no Today screen)', html.includes('data-layout="day"') && html.indexOf('id="dayPanel"') > html.indexOf('id="weekGrid"') && html.indexOf('id="dayPanel"') < html.indexOf('id="activitiesView"'));
-check('Settings offers Week and One day as opening pages', /<select id="startViewSelect"><option value="weekly">Week<\/option><option value="day">One day<\/option><\/select>/.test(html));
+check('Settings offers Week and One day as opening pages', /<select id="startViewSelect"><option value="weekly">Whole week<\/option><option value="day">One day<\/option><\/select>/.test(html));
 check('startup opens the saved page', mainJs.includes("ctx.state.settings.layout = ctx.state.settings.startView === 'day' ? 'day' : 'week';"));
 check('drag code is present (mouse, finger, pen)', mainJs.includes("addEventListener('pointerdown'") && mainJs.includes('function dropOn') && mainJs.includes('startDrag'));
 check('tap-then-tap alternative is present', mainJs.includes('placeInto(ctx.placing.kind') && weekJs.includes('export function startPlacing'));
@@ -504,7 +504,9 @@ console.log('\nSecrets stay on this iPad');
 
 console.log('\nHours and 30-minute reminders (0.10.4)');
 {
-  const { periodHours, tPeriodHours } = await import('../js/i18n.js');
+  const i18n = await import('../js/i18n.js');
+  const sp = (x) => String(x).replace(/\u00a0/g, ' '); // the hours use non-breaking spaces (0.11.2)
+  const periodHours = (p) => sp(i18n.periodHours(p)), tPeriodHours = (p) => sp(i18n.tPeriodHours(p));
   const { REMINDER_LEAD_MIN } = await import('../js/config.js');
   const { remindersFor } = await import('../js/rules.js');
   check('hours next to the times of day (English)', periodHours('Morning') === '9 am – 1 pm' && periodHours('Afternoon') === '1 pm – 6 pm' && tPeriodHours('Evening') === 'Evening, 6 pm – 10 pm');
@@ -550,9 +552,24 @@ console.log('\nCritique fixes (0.11.1)');
   check('the same page names on every screen (no short names)', !/nav-short|nav-long/.test(html + css) && html.includes('>My activities<') && html.includes('>Voice notes<'));
   check('narrow rail up to 1279 pt, so the week keeps its width on the iPad', css.includes('@media (max-width: 1279px)') && css.includes('container: week / inline-size'));
   check('“Read” is a drawn icon and a word, not an emoji', !week.includes('🗣️') && week.includes("t('Read')"));
-  check('More: two groups of 4', (week.slice(week.indexOf('export function moreTiles'), week.indexOf('export function openWeekMenu')).match(/\['\w+', 'i-/g) || []).length === 8);
+  check('More: two groups, 4 for the week and 2 for me (Make it mine and language live in Settings)', (week.slice(week.indexOf('export function moreTiles'), week.indexOf('export function openWeekMenu')).match(/\['\w+', 'i-/g) || []).length === 6);
   check('Copy this week asks in the planner and can be undone', !week.slice(week.indexOf('export function repeatLastWeek')).split('export function')[1].includes('confirm(') && week.includes("type: 'snapshot'"));
   check('the switch never shows the test word', wake.includes("plain ? t('Listening: off')"));
+}
+
+console.log('\nCritique 2 fixes (0.11.2)');
+{
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  const i18n = await import('../js/i18n.js');
+  const { nextToday } = await import('../js/rules.js');
+  check('every activity is in view: no arrows on My activities', !html.includes('palette-scroll') && css.includes('.palette-groups { display: flex; flex-wrap: wrap;'));
+  check('times never split across lines ("1 pm" keeps together)', i18n.clock('13:00') === '1\u00a0pm' && i18n.periodHours('Morning').includes('am\u00a0–'));
+  check('today is a light accent tint, not a darker beige', css.includes('.cal .slot.today { background: color-mix(in srgb, var(--accent-soft)'));
+  check('switch reads Whole week | One day', html.includes('aria-pressed="true">Whole week</button>'));
+  check('team-only options sit in a closed "For the team" section', /<details class="panel team-panel">[\s\S]*id="gpuToggle"[\s\S]*id="demoToggle"[\s\S]*id="demoModeToggle"[\s\S]*id="resetBtn"[\s\S]*<\/details>/.test(html));
+  check('Make it mine is in one place (Settings)', !html.includes('helpSetupBtn'));
+  check('nothing next after the evening', nextToday({ Evening: [{ name: 'X', energy: 'green' }] }, new Date(2026, 10, 30, 22, 30)) === null);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -57,8 +57,13 @@ export function toast(msg, ms = 4000, action = null) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), action ? Math.max(ms, 8000) : ms);
 }
 
+// The button that opened a window gets the focus back when it closes (critique Nov 30: focus was lost).
+let opener = null;
+const rememberOpener = () => { if (!$('modalRoot').innerHTML) opener = document.activeElement; };
+
 // Form modal. onSubmit receives FormData; return false to keep the modal open.
 export function showModal(title, body, onSubmit, { submitLabel = t('Save') } = {}) {
+  rememberOpener();
   const root = $('modalRoot');
   root.innerHTML = `<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">${title}</h2><form id="modalForm">${body}<div class="modal-actions"><button type="button" id="cancelModal">${t('Cancel')}</button><button class="primary" type="submit">${submitLabel}</button></div></form></div></div>`;
   $('cancelModal').onclick = closeModal;
@@ -69,13 +74,19 @@ export function showModal(title, body, onSubmit, { submitLabel = t('Save') } = {
 
 // Free-form modal (no form). Returns the dialog element so the caller can wire buttons.
 export function showPanelModal(title, html) {
+  rememberOpener();
   const root = $('modalRoot');
   root.innerHTML = `<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="panelModalTitle"><h2 id="panelModalTitle">${title}</h2>${html}</div></div>`;
   root.querySelector('.modal-backdrop').addEventListener('click', (e) => { if (e.target.classList.contains('modal-backdrop')) closeModal(); });
   return root.querySelector('.modal');
 }
 
-export function closeModal() { $('modalRoot').innerHTML = ''; }
+export function closeModal() {
+  $('modalRoot').innerHTML = '';
+  const back = opener;
+  opener = null;
+  if (back && back !== document.body && document.contains(back)) back.focus({ preventScroll: true });
+}
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('modalRoot')?.innerHTML) closeModal(); });
 
 // Energy picker used in the activity forms: four big labelled choices (shape + word + colour).

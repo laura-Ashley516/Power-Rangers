@@ -140,7 +140,7 @@ export function renderWeek() {
   const rows = PERIODS.map((period, pi) => `<div class="cal-period${pi === PERIODS.length - 1 ? ' row-last' : ''}" role="rowheader">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span><span class="period-hours">${periodHours(period)}</span></div>` + cols.map((c, i) => {
     const list = sortByTime(state.schedule[c.day][period] || []);
     const now = c.isToday && pi === nowPi;
-    return `<div class="slot${c.isToday ? ' today' : ''}${now ? ' now' : ''}${i === 6 ? ' col-last' : ''}${pi === PERIODS.length - 1 ? ' row-last' : ''}" id="${slotId(c.day, period)}" data-day="${c.day}" data-period="${period}"${now ? ` data-now="${esc(t('Now'))}"` : ''} role="gridcell" aria-label="${esc(t('{day} {period}: {n} activities. Drop here.', { day: tDay(c.day), period: tPeriod(period), n: list.length }))}">${list.map((a, idx) => renderCard(a, c.day, period, idx, 'scheduled') + (a.energy === 'red' && c.check.restNeeded ? `<div class="rest-hint">${t('then 30 min rest')}</div>` : '')).join('')}</div>`;
+    return `<div class="slot${c.isToday ? ' today' : ''}${now ? ' now' : ''}${i === 6 ? ' col-last' : ''}${pi === PERIODS.length - 1 ? ' row-last' : ''}" id="${slotId(c.day, period)}" data-day="${c.day}" data-period="${period}"${now ? ` data-now="${esc(t('Now'))}"` : ''} role="gridcell" aria-label="${now ? esc(t('Now')) + '. ' : ''}${esc(t('{day} {period}: {n} activities. Drop here.', { day: tDay(c.day), period: tPeriod(period), n: list.length }))}">${list.map((a, idx) => renderCard(a, c.day, period, idx, 'scheduled') + (a.energy === 'red' && c.check.restNeeded ? `<div class="rest-hint">${t('then 30 min rest')}</div>` : '')).join('')}</div>`;
   }).join('')).join('');
   grid.className = 'cal';
   grid.setAttribute('role', 'grid');
@@ -157,10 +157,12 @@ export function renderWeek() {
 
 // ---------- My activities (drag in) ----------
 
-// One row of tiles, always visible above the calendar: fixed routines first, then easy → high, then rest.
+// All of them at once, always visible above the calendar, in energy order (easy, moderate, high, rest), every-week
+// routines first in each (critique Nov 30: a sideways strip hid most of them behind arrows, and she had to remember
+// what was there).
 function renderPalette() {
   const order = { green: 1, yellow: 2, red: 3, rest: 4 };
-  const lib = [...ctx.state.library].sort((x, y) => (y.fixed - x.fixed) || ((order[x.energy] || 9) - (order[y.energy] || 9)));
+  const lib = [...ctx.state.library].sort((x, y) => ((order[x.energy] || 9) - (order[y.energy] || 9)) || (y.fixed - x.fixed));
   $('paletteTiles').innerHTML = lib.map((a) => renderCard(a, null, null, 0, 'library')).join('');
 }
 
@@ -372,17 +374,16 @@ export function moreTiles() {
       ['copy', 'i-copy', t('Copy this week to next week'), t('Replaces what is planned next week. You can undo it.')],
       ['photo', 'i-photo', t('Add from a photo'), t('An appointment card or a paper schedule')],
     ] },
+    // "Make it mine" and the language live in Settings only: one place each (critique Nov 30).
     { group: 'For me', items: [
-      ['setup', 'i-heart', t('Make it mine'), t('A few easy questions')],
       ['energy', 'i-bolt', t('My energy level'), t('What a full day looks like')],
       ['print', 'i-print', t('Print'), t('The week, or one day in big letters')],
-      ['lang', 'i-globe', ctx.state.settings.lang === 'fr' ? 'English' : 'Français', ctx.state.settings.lang === 'fr' ? 'Show the planner in English' : 'Voir le planificateur en français'],
     ] },
   ];
 }
 export function openWeekMenu() {
   const groups = moreTiles().map((g) => `<h3 class="more-sub">${t(g.group)}</h3><div class="more-tiles">${g.items.map(([k, ic, title, sub]) =>
-    `<button type="button" class="more-tile" data-menu="${k}"${k === 'lang' ? ` lang="${ctx.state.settings.lang === 'fr' ? 'en' : 'fr'}"` : ''}>${ICON(ic)}<span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div>`).join('');
+    `<button type="button" class="more-tile" data-menu="${k}">${ICON(ic)}<span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div>`).join('');
   // Close sits at the top, so it is always in view, also on a phone where the sheet scrolls.
   const modal = showPanelModal(t('More things to do'), `<button type="button" class="more-close" id="menuClose">${t('Close')}</button>${groups}`);
   modal.classList.add('more-sheet');
@@ -399,7 +400,5 @@ export function openWeekMenu() {
     if (m === 'copy') repeatLastWeek();
     if (m === 'print') ask('pwr:print');
     if (m === 'photo') ask('pwr:photo');
-    if (m === 'lang') ask('pwr:lang');
-    if (m === 'setup') ask('pwr:setup');
   }));
 }

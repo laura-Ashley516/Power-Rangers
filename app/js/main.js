@@ -98,19 +98,28 @@ function setLayout(layout) {
   applyLayout();
 }
 
-// "Saved · 10:42 · Device: up to date" (client: she was not sure her changes were kept or sent).
+// Under the date (client: she was not sure her changes were kept or sent). Critique Nov 30: one short line each,
+// "Saved just now" and what the device has, instead of two times packed in one line; and if saving fails, a real
+// message that says what to do.
+const sameDay = (a, b = new Date()) => a.toDateString() === b.toDateString();
+const when = (d) => (sameDay(d) ? fmtTime(d) : `${fmtDate(d, { weekday: 'long' })} ${fmtTime(d)}`);
 function renderSaveLine() {
   const el = $('offlineBadge');
   if (!el) return;
-  const copies = document.querySelectorAll('.save-copy'); // the same line under the date (narrow rail and phone)
   const s = ctx.state;
-  const saved = ctx.saveFailed ? t('Could not save') : t('Saved · {time}', { time: fmtTime(new Date(s.updatedAt || Date.now())) });
-  // The device line: when it last got the full copy (v3), else whether it has this week.
-  const dev = s.deviceBackup?.at ? t('Copy on the device · {time}', { time: fmtTime(new Date(s.deviceBackup.at)) })
-    : s.deviceSync?.at ? (s.deviceSync.sig === deviceSignature({ schedule: scheduleFor(0) }) ? t('Device: up to date') : t('Device: not sent yet')) : '';
-  el.textContent = [saved, dev].filter(Boolean).join(' · ');
-  copies.forEach((c) => { c.textContent = el.textContent; });
-  el.classList.toggle('warn', !!ctx.saveFailed || (!s.deviceBackup?.at && !!s.deviceSync?.at && s.deviceSync.sig !== deviceSignature({ schedule: scheduleFor(0) })));
+  const at = new Date(s.updatedAt || Date.now());
+  const saved = ctx.saveFailed ? t('Could not save. Keep the planner open and try your change again, or save a backup in Settings.')
+    : Date.now() - at < 60000 ? t('Saved just now') : t('Saved at {time}', { time: when(at) });
+  const current = !!s.deviceSync?.at && s.deviceSync.sig === deviceSignature({ schedule: scheduleFor(0) });
+  const dev = s.deviceBackup?.at ? t('Device: has your planner from {time}', { time: when(new Date(s.deviceBackup.at)) })
+    : s.deviceSync?.at ? (current ? t('Device: up to date') : t('Device: not sent yet')) : '';
+  const devWarn = !s.deviceBackup?.at && !!s.deviceSync?.at && !current;
+  el.textContent = [saved, dev].filter(Boolean).join('. ');
+  el.classList.toggle('warn', !!ctx.saveFailed || devWarn);
+  document.querySelectorAll('.save-copy').forEach((c) => {
+    c.innerHTML = `<span class="save-main${ctx.saveFailed ? ' warn' : ''}">${esc(saved)}</span>`
+      + (dev ? `<span class="save-dev${devWarn ? ' warn' : ''}"><svg class="i" aria-hidden="true"><use href="#i-dev"/></svg>${esc(dev)}</span>` : '');
+  });
 }
 
 
@@ -118,6 +127,7 @@ function renderSaveLine() {
 const PERIOD_SVG = { Morning: 'i-sun', Afternoon: 'i-aft', Evening: 'i-moon' };
 function updateClock() {
   const now = new Date();
+  renderSaveLine(); // "Saved just now" becomes "Saved at 10:42"
   $('topDate').textContent = fmtDate(now, { weekday: 'long', month: 'long', day: 'numeric' });
   const pi = currentPeriodIndex(now);
   const p = pi >= 0 && pi <= 2 ? PERIODS[pi] : null;
@@ -125,7 +135,13 @@ function updateClock() {
   const nextHtml = next
     ? `${t('Next:')} <b>${esc(next.a.name)} ${next.a.time ? esc(t('at {time}', { time: clock(next.a.time) })) : esc(next.period === p ? '' : thisPeriod(next.period))}</b>`
     : t('Nothing else planned today');
-  $('topNow').innerHTML = (p ? `<span class="top-period"><svg class="i" aria-hidden="true"><use href="#${PERIOD_SVG[p]}"/></svg><b>${esc(tPeriod(p))}</b> <span class="top-hours">${esc(periodHours(p))}</span></span><span class="top-sep" aria-hidden="true">·</span>` : '') + `<span class="top-next">${nextHtml}</span>`;
+  // Outside the three times of day, a quiet word instead of nothing (critique Nov 30): "Night" after 10 pm,
+  // "Early morning" before 9 am.
+  const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+  const period = p ? `${icon(PERIOD_SVG[p])}<b>${esc(tPeriod(p))}</b> <span class="top-hours">${esc(periodHours(p))}</span>`
+    : pi > 2 ? `${icon('i-moon')}<b>${esc(t('Night'))}</b>`
+    : `${icon('i-sun')}<b>${esc(t('Early morning'))}</b> <span class="top-hours">${esc(t('Morning starts at {time}', { time: clock(`${PERIOD_TIMES.Morning.start}:00`) }))}</span>`;
+  $('topNow').innerHTML = `<span class="top-period">${period}</span><span class="top-sep" aria-hidden="true">·</span><span class="top-next">${nextHtml}</span>`;
 }
 
 onRender(applySettings);
@@ -195,7 +211,6 @@ const setLanguage = (lang) => {
   redrawWakeSwitch();
 };
 $('setupBtn').onclick = startSetup;
-$('helpSetupBtn').onclick = startSetup;
 $('langSelect').onchange = (e) => setLanguage(e.target.value);
 $('tutorialBtn').onclick = startLiveTour;
 $('helpTutorialBtn').onclick = startLiveTour;
@@ -318,8 +333,6 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (t.closest('[data-cancel-place]')) { cancelPlacing(); return; }
-  const scroll = t.closest('[data-scroll]');
-  if (scroll) { $('paletteTiles').scrollBy({ left: Number(scroll.dataset.scroll) * 320 }); return; }
   const apBtn = t.closest('[data-appointment]');
   if (apBtn) { openAppointmentCard(apBtn.dataset.appointment); return; }
   const rest = t.closest('[data-add-rest]');

@@ -3,7 +3,23 @@
 Hardware (pins, flashing, the device's own code) is the hardware team's part and is not listed here.
 Already working (tested on her iPad): "Hey Jarvis" listening, device sync over Wi-Fi and Bluetooth.
 
-## Ready in 0.11.1: critique fixes (Nov 30, on the project-structure branch; not pushed, not published)
+## Ready in 0.11.2: critique 2 fixes (Nov 30, on the project-structure branch; not pushed, not published)
+
+Second Impeccable critique of 0.11.1: 25/40 (wider scope than the first). All 5 issues fixed, plus Settings:
+- My activities: every activity in view, no arrows, in energy order (easy, moderate, high, rest). On a phone the list
+  sits under today's plan so today stays on the first screen.
+- Times never split ("1 pm" stays together; "9 am –" / "1 pm"). Long names in the narrow portrait columns break only
+  with a hyphen at a syllable (Safari's dictionary); this test browser (Chrome) still splits "Physiotherapy" plainly.
+- Today's column: a light tint of the green accent instead of a darker beige. "Night" after 10 pm, "Early morning"
+  before 9 am in the top line.
+- Under the date: "Saved just now" / "Saved at 9:54 pm" on its own, then "Device: has your planner from 1:13 pm".
+  "Could not save" is now a real message with what to do.
+- "Whole week | One day"; × buttons 48 pt; the Settings preview shape matches its colour; Make it mine and the
+  language only in Settings; focus goes back to the button that opened a window; slots say "Now" to screen readers.
+- Settings: speech model, graphics chip, demo device, demo mode and reset are in a closed "For the team" section.
+- 250 tests pass; French complete; checked at 1440x900, 1180x820, 820x1180 and 390x844.
+
+## Published in 0.11.1: critique fixes (Nov 30: pushed to the project-structure branch and on the test site)
 
 Impeccable critique of 0.11.0: 27/40. All 5 issues fixed:
 - Activity names no longer break mid-word on the iPad held sideways: the narrow rail (icon + word) is used up to

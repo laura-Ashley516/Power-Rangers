@@ -169,15 +169,14 @@ button.small { min-height: 48px; padding: 8px 14px; font-size: var(--fs-m); }
 
 /* ---------- week ---------- */
 .palette { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 14px; }
-.palette-head { display: flex; flex-direction: column; gap: 0; margin: 0 6px 0 2px; }
+.palette-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0 2px; }
 .palette-head h3 { margin: 0; }
 .palette-head p { color: var(--muted); font-size: var(--fs-s); }
-.palette-strip { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
-.palette-scroll { min-width: 48px; min-height: 48px; padding: 0; font-size: var(--fs-xl); }
-.palette-groups { display: flex; gap: 10px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+.palette-strip { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.palette-groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px; } /* every activity in view, no arrows */
 .palette-group, .palette-tiles { display: contents; }
 .palette-group h4 { display: none; }
-.palette .activity-card { flex: 0 0 auto; max-width: 240px; margin: 0; }
+.palette .activity-card { flex: 0 0 auto; max-width: 100%; margin: 0; padding: 10px 12px; }
 .palette .activity-meta { display: none; }
 .place-hint { display: flex; align-items: center; gap: var(--gap); justify-content: space-between; padding: 10px 14px; margin-bottom: var(--gap); border-radius: 10px; background: var(--accent); color: var(--accent-ink); }
 .place-hint button { min-height: 40px; background: transparent; color: inherit; border-color: currentColor; }
@@ -203,6 +202,7 @@ button.small { min-height: 48px; padding: 8px 14px; font-size: var(--fs-m); }
 .tray-slot { display: flex; flex-wrap: wrap; gap: 10px; min-height: 64px; margin-top: 10px; }
 .tray-slot .activity-card { flex: 0 1 240px; margin: 0; }
 .tray-slot .slot-hint { flex: 1; }
+.tray-slot .activity-controls button { min-width: 48px; min-height: 48px; } /* 48 pt, like every other button */
 
 /* ---------- today ---------- */
 .hello { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--gap-group); flex-wrap: wrap; margin-bottom: var(--gap-group); }
@@ -383,7 +383,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .cal-head .day-name { font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
 .cal-head .day-num { font-size: var(--fs-num); font-weight: 500; line-height: 1.1; color: var(--ink); }
 .cal-head .day-date { font-size: var(--fs-s); color: var(--muted); }
-.cal-head.today { background: var(--today); } /* today = tinted column + filled date + the word "Today" (no stripe) */
+/* Today: a light tint of the accent, so it reads as highlighted, not greyed out (critique Nov 30: the darker beige
+   looked like a past or unavailable day), plus the filled date and the word "Today". */
+.cal-head.today { background: var(--accent-soft); }
 .cal-head.today .day-num { color: var(--accent-ink); background: var(--accent); border-radius: 999px; min-width: 1.7em; padding: 0 .25em; }
 .cal-head .budget { justify-content: center; }
 .cal-head .budget-bar { max-width: 90px; }
@@ -396,7 +398,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .cal .slot { margin: 0; border-radius: 0; border: 0; border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); padding: 6px; min-height: 104px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cal .slot.row-last { border-bottom: 0; }
 .cal .slot.col-last { border-right: 0; }
-.cal .slot.today { background: var(--today); }
+.cal .slot.today { background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
 .cal .slot.drop-target { outline: 3px solid var(--accent); outline-offset: -3px; background: var(--accent-soft) !important; }
 .cal .activity-card { margin: 0; padding: 8px 9px; }
 .cal .activity-meta { display: none; }
@@ -418,7 +420,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   .cal-period .period-hours { white-space: normal; line-height: 1.2; } /* "9 am –" over "1 pm" in the narrow column */
   .cal .slot { padding: 4px; min-height: 96px; }
   .cal .activity-card { padding: 6px; }
-  .cal .activity-name { font-size: var(--fs-s); hyphens: auto; -webkit-hyphens: auto; }
+  /* A word too long for the narrow column breaks with a hyphen at a syllable; short words never do. */
+  .cal .activity-name { font-size: var(--fs-s); hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 10 4 4; -webkit-hyphenate-limit-before: 4; -webkit-hyphenate-limit-after: 4; }
 }
 @media (max-width: 640px) {
   .week-main { overflow-x: auto; }
@@ -565,7 +568,7 @@ body[data-theme="dim"] .period-chip.p-evening { background: #352d47; }
 .day-shape .eshape-green { fill: var(--easy-mark); }
 .day-shape .eshape-yellow { fill: var(--mod-mark); }
 .day-shape .eshape-rest { fill: var(--rest-mark); }
-.day-over { color: var(--muted); }
+.day-over { color: var(--muted); text-wrap: pretty; } /* no single word left alone on the last line */
 .lib-icon { float: right; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
 .lib-icon .act-icon { width: 22px; height: 22px; }
 .title-icon { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
@@ -688,8 +691,8 @@ body[data-theme="dim"] .period-chip.p-evening { background: #352d47; }
    Round 3 frame (approved Nov 30 2026): ideas D + E + F together.
    The same 5 pages, in the same order, with the same words and icons on every screen; only their place changes
    (the method Apple and Google both use):
-   - 900 pt and wider (laptop, iPad landscape): a labelled rail on the left, Help apart at the bottom.
-   - 600 to 899 pt (iPad portrait, iPad split in two): a narrow rail, the icon with its word underneath.
+   - 1280 pt and wider (laptop): a labelled rail on the left, Help apart at the bottom.
+   - 600 to 1279 pt (iPad landscape and portrait, split screen): a narrow rail, the icon with its word underneath.
    - under 600 pt, or under 480 pt high (phone, phone on its side): a dock at the bottom; the phone opens on today.
    Nothing appears or disappears: Undo stays in its place (grey when there is nothing to undo).
    ========================================================================== */
@@ -723,7 +726,11 @@ body[data-theme="dim"] .period-chip.p-evening { background: #352d47; }
 .top-now b { color: var(--ink); }
 .top-now .i { width: 1.15em; height: 1.15em; }
 .top-period { display: inline-flex; align-items: center; gap: .35em; white-space: nowrap; }
-.save-copy { display: block; font-size: var(--fs-s); } /* "Saved" right under the date, in the same place on every screen */
+.save-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; font-size: var(--fs-s); }
+.save-dev { display: inline-flex; align-items: center; gap: 4px; }
+.save-dev .i { width: 1.1em; height: 1.1em; }
+.save-copy .warn { color: var(--high-ink); font-weight: 650; }
+.save-main.warn { padding: 4px 10px; border-radius: 8px; background: color-mix(in srgb, var(--high) 60%, var(--surface)); } /* "Saved" right under the date, in the same place on every screen */
 .top-actions, .top-buttons, .week-tools { display: flex; align-items: center; gap: var(--gap); }
 .top-buttons button, .week-tools button, .calendar-nav button, .settings-help { display: inline-flex; align-items: center; justify-content: center; gap: .45em; }
 .wake-indicator > .i { display: none; }
@@ -799,11 +806,21 @@ button.round { min-width: 48px; padding: 0; }
   .calendar-nav, .week-tools { display: contents; }
   #prevWeekBtn { order: 1; } #weekRangeLabel { order: 2; min-width: 0; font-size: var(--fs-m); align-self: center; } #nextWeekBtn { order: 3; }
   #todayWeekBtn { order: 4; } #undoBtn { order: 5; } #weekMoreBtn { order: 6; } /* Undo and More side by side, as on the iPad */
-  .palette-strip { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .palette-head { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  /* Today's plan first; all her activities right under it (the full list would push today off the screen) */
+  .week-wrap-calm { display: flex; flex-direction: column; }
+  .week-wrap-calm > .palette { order: 2; margin: 14px 0 0; }
   .sheet-backdrop { place-items: end stretch; padding: 0; }
   .more-tiles { grid-template-columns: 1fr; }
   .modal.more-sheet { width: 100%; max-height: 85vh; border-radius: 20px 20px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 }
 @media print { .rail, .topbar, .calendar-toolbar { display: none !important; } .app { display: block; } }
+
+/* Settings: "For the team", closed by default (critique Nov 30) */
+.team-panel > summary { display: flex; flex-direction: column; gap: 2px; min-height: 48px; justify-content: center; cursor: pointer; list-style: none; padding-right: 40px; position: relative; }
+.team-panel > summary::-webkit-details-marker { display: none; }
+.team-panel > summary::after { content: "▸"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.team-panel[open] > summary::after { content: "▾"; }
+.team-panel[open] > summary { margin-bottom: 12px; }
+.team-title { font-size: var(--fs-l); font-weight: 600; }
+.team-sub { color: var(--muted); font-size: var(--fs-s); }
