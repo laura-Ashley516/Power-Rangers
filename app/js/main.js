@@ -533,17 +533,21 @@ if ('serviceWorker' in navigator) {
   if (noSW) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
   else if (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
     // Updates install in the background and switch over on their own, never in the middle of something:
-    //  - when the planner has just been opened (or brought back) and she has not touched it yet, or
+    //  - in the first seconds after the planner is opened (or brought back), before she has touched it, or
     //  - when she leaves the planner (screen hidden),
     // and never while a window (a form, a voice recording) is open. Team decision, Nov 3 2026.
+    // Dec 2 2026: "untouched" alone was not enough. A planner left on screen to watch for a voice note is untouched
+    // too, and it reloaded in front of her minutes later. Now only the first 5 seconds count.
     let reloading = false;
     let touched = false; // has she used the page since it was opened or brought back?
+    let shownAt = Date.now();
+    const justShown = () => Date.now() - shownAt < 5000;
     ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, () => { touched = true; }, { capture: true, passive: true }));
     const busy = () => !!$('modalRoot')?.innerHTML || isDeviceBusy();
     const applyUpdate = (reg, force = false) => {
       if (!reg.waiting || !navigator.serviceWorker.controller) return;
       if (!force && busy()) return;
-      if (force || !touched || document.visibilityState === 'hidden') {
+      if (force || (!touched && justShown()) || document.visibilityState === 'hidden') {
         sessionStorage.setItem('pwr-updated', '1');
         reg.waiting.postMessage('SKIP_WAITING');
       }
@@ -567,6 +571,8 @@ if ('serviceWorker' in navigator) {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') { applyUpdate(reg); return; }
         touched = false;
+        shownAt = Date.now();
+        applyUpdate(reg); // one already waiting switches over now, while nothing is going on
         reg.update().catch(() => { /* offline */ });
       });
       $('checkUpdateBtn').onclick = async () => {

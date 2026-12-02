@@ -11,6 +11,19 @@ const SILENCE_WINDOW_RMS = 0.002;
 
 let worker = null;
 let nextId = 1;
+// Dec 2 2026 (iPad restarts and lag): the speech model uses several hundred MB while loaded. It is let go one
+// minute after its last job, so the planner stays light; the next note loads it again from this iPad (a few seconds,
+// no download).
+const IDLE_UNLOAD_MS = 60 * 1000;
+let idleTimer = null;
+function unloadLater() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!worker || pending.size) return;
+    worker.terminate();
+    worker = null;
+  }, IDLE_UNLOAD_MS);
+}
 const pending = new Map();
 const listeners = new Set();
 let status = { state: 'idle', model: null, progress: 0 };
@@ -39,11 +52,13 @@ function getWorker() {
       setStatus({ gpuFailed: true });
     } else if (data.type === 'ready') {
       setStatus({ state: 'ready', model: data.model, progress: 1 });
+      if (!pending.size) unloadLater();
     } else if (data.type === 'result' || data.type === 'error') {
       const p = pending.get(data.id);
       if (data.type === 'error') setStatus({ state: 'error', error: data.message });
       if (!p) return;
       pending.delete(data.id);
+      if (!pending.size) unloadLater();
       data.type === 'result' ? p.resolve(data.text) : p.reject(new Error(data.message));
     }
   };
@@ -55,17 +70,6 @@ function getWorker() {
     worker = null; // a new worker is created on the next try
   };
   return worker;
-}
-
-// Wake the speech model up quietly a few seconds after the planner opens, so the first voice note from the device
-// does not wait for it (Nov 30 2026). Only if it was downloaded before: this never starts an 80 MB download.
-export async function warmUp(model) {
-  if (worker || status.state !== 'idle') return;
-  try {
-    const keys = await (await caches.open('transformers-cache')).keys();
-    if (!keys.some((r) => r.url.includes(model))) return;
-  } catch (e) { return; }
-  getWorker().postMessage({ type: 'load', model, gpu: useGpu });
 }
 
 export function preload(model) {
@@ -127,6 +131,7 @@ export async function transcribe(arrayBuffer, model, language = null) {
   const decoded = await decodeTo16k(arrayBuffer);
   if (isSilent(decoded)) return '';
   const audio = normalize(decoded);
+  clearTimeout(idleTimer);
   if (status.state !== 'ready') setStatus({ state: status.state === 'idle' ? 'downloading' : status.state, model });
   const id = nextId++;
   const result = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));

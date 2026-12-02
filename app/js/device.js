@@ -388,6 +388,9 @@ export class DeviceLink {
     const parts = [];
     let total, chunks;
     for (let first = 0; chunks === undefined || first < chunks;) {
+      // The week goes first (Dec 2 2026): between two pieces of a note, a waiting week change is sent to the device.
+      // The device keeps its place in the note, so the copy simply goes on after.
+      if (first > 0 && this.beforeBatch) await this.beforeBatch();
       let batch;
       for (let attempt = 1; attempt <= 3; attempt++) {
         let stage = 'waiting for DATA_START';

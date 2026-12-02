@@ -719,5 +719,49 @@ console.log('\nv0.14.6: device check, slow device answers, quiet device notes (D
   check('Sync still asks the device when the relay says "offline" (that can be an old message)', /transport\.deviceOnline === false\) transport\.helloTimeout = 8000;/.test(ui));
 }
 
+console.log('\nv0.14.8: the iPad stays light (no restarts, less lag) (Dec 2 2026)');
+{
+  const fs = await import('node:fs');
+  const ui = fs.readFileSync(new URL('../js/ui-device.js', import.meta.url), 'utf8');
+  const tr = fs.readFileSync(new URL('../js/voice/transcribe.js', import.meta.url), 'utf8');
+  const main = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+  check('the speech model is not loaded "just in case" when the planner opens', !/warmUp/.test(ui) && !/export async function warmUp/.test(tr));
+  check('the speech model is let go a minute after its last job (never during one)', /const IDLE_UNLOAD_MS = 60 \* 1000;/.test(tr) && /if \(!worker \|\| pending\.size\) return;\s*worker\.terminate\(\);/.test(tr) && /clearTimeout\(idleTimer\);\s*\n\s*if \(status\.state !== 'ready'\)/.test(tr));
+  check('a new version switches over only in the first 5 s after opening, or when she leaves (not while she watches)', /\(!touched && justShown\(\)\)/.test(main) && /Date\.now\(\) - shownAt < 5000/.test(main) && !/force \|\| !touched \|\|/.test(main));
+}
+
+console.log('\nv0.14.8: the week goes to the device before voice notes (Dec 2 2026)');
+{
+  const fs = await import('node:fs');
+  const ui = fs.readFileSync(new URL('../js/ui-device.js', import.meta.url), 'utf8');
+  check('a week change goes 5 s after the last edit (timed from the week itself), retried after 15 s, auto-send after 6 s',
+    /const WEEK_SETTLE_MS = 5000;/.test(ui) && /Date\.now\(\) - lastWeekTry < 15000/.test(ui) && /const BACKUP_DELAY_MS = 6000;/.test(ui) && /weekSeen = \{ sig, at: Date\.now\(\) \}/.test(ui));
+  check('the automatic check sends the week before it looks at notes, and before each note',
+    /l\.info = info;\s*\n\s*await weekFirst\(l\); \/\/ the week before the notes[\s\S]*if \(!info\.notesCount\) return;/.test(ui) && /for \(const \[i, n\] of notes\.entries\(\)\) \{\s*\n\s*await weekFirst\(l\);/.test(ui));
+  // Between the pieces of a note, a waiting week is sent; the note still arrives whole.
+  const wav = new Uint8Array(9000).map((_, i) => (i * 7) & 255);
+  const dev = { needsV1: true, connected: true, schedule: [], rx: null, log: [],
+    async send(cmd) {
+      const out = (l) => setTimeout(() => this.onPacket?.(new TextEncoder().encode(l)), 2);
+      this.log.push(cmd.split('|')[0]);
+      if (cmd.startsWith('HELLO|')) return out('HELLO|1|Test|0|1|180|NOTE_BATCH');
+      if (cmd.startsWith('SCHEDULE_START|')) { this.rx = []; return; }
+      if (cmd.startsWith('SCHEDULE_END|')) { this.schedule = this.rx; this.rx = null; return out(`SCHEDULE_RECEIVED|${this.schedule.length}`); }
+      if (cmd.startsWith('NOTE_BATCH|')) {
+        const [, id, first, count] = cmd.split('|').map(Number); const chunks = Math.ceil(wav.length / 120); const end = Math.min(chunks, first + count);
+        out(`DATA_START|${id}|${wav.length}|${chunks}`); let sum = 0;
+        for (let k = first; k < end; k++) { const p = wav.subarray(k * 120, k * 120 + 120); p.forEach((b) => (sum = (sum + b) & 0xffff)); out(`D|${k}|${Buffer.from(p).toString('base64')}`); }
+        return out(`DATA_BATCH_END|${id}|${first}|${sum}`);
+      }
+      if (this.rx) this.rx.push(cmd);
+    } };
+  const bl = new DeviceLink(dev); await bl.hello();
+  let sent = false;
+  bl.beforeBatch = async () => { if (!sent) { sent = true; await bl.sendSchedule(['Monday|Morning|Walk|green']); } };
+  const got = await bl.getNote(5);
+  check('a week waiting during a note copy is sent between two pieces, and the note still arrives whole',
+    dev.schedule.length === 1 && got.length === wav.length && got.every((b, i) => b === wav[i]) && dev.log.indexOf('SCHEDULE_START') > dev.log.indexOf('NOTE_BATCH'));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

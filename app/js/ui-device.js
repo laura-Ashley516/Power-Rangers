@@ -12,7 +12,6 @@ import { t, fmtTime, fmtDate } from './i18n.js';
 import { $, esc, toast } from './ui-kit.js';
 import { scheduleFor } from './ui-week.js';
 import { saveNote, hasDeviceNote, waitingToProcess } from './voice/notes.js';
-import { warmUp } from './voice/transcribe.js';
 import { toPlayableWav, wavInfo, encodeImaAdpcmWav, decodeImaAdpcm } from './voice/wav.js';
 import { processAll, renderVoiceView, updateCount, refreshWaiting, showCopying } from './voice/inbox.js';
 
@@ -473,7 +472,7 @@ export function wireConnection() {
 // anything (Wi-Fi set up, the demo device, or Bluetooth already connected), the whole planner is copied to it.
 // Over Wi-Fi it is end-to-end encrypted (device-wifi.js); the device keeps the copy and the one before it.
 let backupTimer = null;
-const BACKUP_DELAY_MS = 20000;
+const BACKUP_DELAY_MS = 6000; // Dec 2 2026: 20 s → 6 s, the week first (see WEEK_SETTLE_MS)
 
 const wifiReady = () => ctx.state.settings.connection === 'wifi' && ctx.state.settings.wifi?.broker && normalizeCode(ctx.state.settings.wifi?.code);
 
@@ -494,9 +493,24 @@ export function scheduleAutoBackup() {
 // Send this week if it changed since the device last got it. Never sends an empty planner over a device that
 // still holds activities (the same rule as Sync now, which asks first). Returns true when the week was sent.
 let lastWeekTry = 0;
+// The week comes before voice notes (team decision, Dec 2 2026: "it's more important to receive the schedule than
+// notes"). A change goes to the device 5 s after her last edit (was 20 s), before any note is copied, and between
+// the pieces of a note that is being copied. Notes still all come, right after.
+const WEEK_SETTLE_MS = 5000;
+let weekSeen = { sig: null, at: 0 }; // when the week itself last changed (other saves do not count)
+const weekDue = () => {
+  if (!ctx.state.touched || !weekChanged()) return false;
+  const sig = weekSig();
+  if (sig !== weekSeen.sig) weekSeen = { sig, at: Date.now() };
+  return Date.now() - weekSeen.at > WEEK_SETTLE_MS;
+};
+async function weekFirst(l) {
+  if (!weekDue()) return false;
+  try { return await sendWeekIfChanged(l, l.info); } catch (e) { console.warn('Week not sent this time:', e.message); return false; }
+}
 async function sendWeekIfChanged(l, info) {
   if (!weekChanged()) return false;
-  if (Date.now() - lastWeekTry < 60000 && lastWeekTry) return false; // a refused send is tried again a minute later, not every 10 s
+  if (Date.now() - lastWeekTry < 15000 && lastWeekTry) return false; // a refused send is tried again 15 s later (was 1 min)
   lastWeekTry = Date.now();
   if (isScheduleEmpty(scheduleFor(0)) && (info?.scheduleCount || 0) > 0) return false;
   const lines = scheduleToLines(scheduleFor(0), { times: (l.version || 0) >= 2 }).slice(0, MAX_DEVICE_ACTIVITIES);
@@ -565,11 +579,16 @@ export function renderBackupLine() { document.dispatchEvent(new CustomEvent('pwr
 // Returns { collected, failed }. A note that fails stays on the device for next time; the others still come.
 // A note already on this iPad (the device did not hear "delete it" last time) is not saved twice.
 async function collectNotes(l, onProgress) {
+  l.beforeBatch = () => weekFirst(l); // a week change made meanwhile does not wait for the notes
+  try { return await collectNotes_(l, onProgress); } finally { l.beforeBatch = null; }
+}
+async function collectNotes_(l, onProgress) {
   debugLog('[SYNC] Requesting note list');
   const notes = await l.listNotes();
   debugLog('[SYNC] Available notes:', notes);
   let collected = 0, failed = 0;
   for (const [i, n] of notes.entries()) {
+    await weekFirst(l);
     // A note without a time (the WROOM firmware always sends 0, and every 5-second note has the same size) cannot be
     // told apart by its number alone if the device ever starts numbering again: it is copied first and recognised
     // by its content, so a new note is never deleted unsaved (review Dec 2 2026).
@@ -628,7 +647,8 @@ export function startNotePickup() {
           if (!l || l.version < 1) return;
           const info = await l.hello();
           // A new week (Sunday morning) or a change made while the device was off reaches it here too.
-          if (ctx.state.touched && weekChanged() && Date.now() - (ctx.state.updatedAt || 0) > BACKUP_DELAY_MS) await sendWeekIfChanged(l, info).catch((e) => console.warn('Week not sent this time:', e.message));
+          l.info = info;
+          await weekFirst(l); // the week before the notes
           if (!info.notesCount) return;
           const wakeLock = await keepAwake();
           // The week shows "Getting your voice note from the device… 40 %" while it is copied.
@@ -642,12 +662,9 @@ export function startNotePickup() {
     understandNotes(); // also any note left half done earlier (does nothing when none wait)
   };
   setInterval(check, NOTE_CHECK_MS);
-  // Voice notes are expected (Wi-Fi device or "Hey Cal" on): have the speech model ready before the first one.
-  setTimeout(() => {
-    if (!wifiReady() && !ctx.state.settings.wakeWord) return;
-    const fr = ctx.state.settings.lang === 'fr';
-    warmUp(fr ? ctx.state.settings.speechModel.replace(/\.en$/, '') : ctx.state.settings.speechModel);
-  }, 8000);
+  // Dec 2 2026: the speech model is no longer loaded "just in case" 8 s after opening. It held several hundred MB
+  // for the whole visit, and on an iPad that made the planner slow and made iPadOS restart the page (it closes
+  // pages that use a lot of memory). It now loads when a note needs it and is let go a minute later (transcribe.js).
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(check, 2000); });
   setTimeout(check, 4000);
 }
