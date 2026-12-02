@@ -147,8 +147,7 @@ export function renderKey() {
     all.some((a) => isQuiet(a, ctx.state.library)) ? `<span class="key-item key-icon">${QUIET_ICON} ${t('Quiet: no reminder sound')}</span>` : '',
     `<span class="key-item key-icon"><svg class="i" aria-hidden="true"><use href="#i-speak"/></svg> ${t('Read the day aloud')}</span>`,
   ].join('');
-  el.innerHTML = ['green', 'yellow', 'red', 'rest'].map((e) => `<span class="key-item">${shape(e)} ${energyLabel(e)}</span>`).join('') + extra
-    + `<span class="key-logic">${t('The more corners a shape has, the more energy it takes.')}</span>`;
+  el.innerHTML = ['green', 'yellow', 'red', 'rest'].map((e) => `<span class="key-item">${shape(e)} ${energyLabel(e)}</span>`).join('') + extra;
 }
 
 // The calendar is a grid, like her paper calendar: one column per day with a clear line between days,

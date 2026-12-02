@@ -24,7 +24,7 @@ function activity(a, big = false) {
 }
 
 function legend() {
-  return `<div class="p-legend">${['green', 'yellow', 'red', 'rest'].map((e) => `<span class="p-act ${e}"><span class="p-shape">${shape(e)}</span> ${energyLabel(e)}</span>`).join('')}<span class="p-logic">${t('The more corners a shape has, the more energy it takes.')}</span><span class="p-printed">${t('Printed {date}', { date: printedOn() })}</span></div>`;
+  return `<div class="p-legend">${['green', 'yellow', 'red', 'rest'].map((e) => `<span class="p-act ${e}"><span class="p-shape">${shape(e)}</span> ${energyLabel(e)}</span>`).join('')}<span class="p-printed">${t('Printed {date}', { date: printedOn() })}</span></div>`;
 }
 
 function weekTable() {
