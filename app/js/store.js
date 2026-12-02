@@ -10,20 +10,13 @@ import { DAYS, PERIODS, APP_VERSION, DEFAULT_SPEECH_MODEL } from './config.js';
 import { defaultLang, getLang } from './i18n.js';
 
 export const STATE_VERSION = 5;
-// Demo mode (Design Day): visitors use a separate example planner; her own planner is never touched.
-const DEMO_FLAG = 'pwr-demo-mode';
-export const isDemo = () => { try { return localStorage.getItem(DEMO_FLAG) === '1'; } catch (e) { return false; } };
+// Demo mode was removed in v0.14 (Dec 2 2026): every visitor gets their own blank planner, which is what they
+// will use. isDemo() stays (always false) so older code that asks still works; a team iPad left in demo mode
+// goes back to its own planner (the old demo copy is removed).
+export const isDemo = () => false;
 const KEY_REAL = 'pwr-planner';
-const KEY_DEMO = 'pwr-planner-demo';
-const keyNow = () => (isDemo() ? KEY_DEMO : KEY_REAL);
-// Switching reloads the page, so every screen starts again from the right planner.
-export function setDemo(on) {
-  try {
-    if (on) { localStorage.setItem(DEMO_FLAG, '1'); localStorage.removeItem(KEY_DEMO); } else localStorage.removeItem(DEMO_FLAG);
-  } catch (e) { /* storage unavailable */ }
-  location.reload();
-}
-export function resetDemo() { try { localStorage.removeItem(KEY_DEMO); } catch (e) { /* */ } location.reload(); }
+try { if (localStorage.getItem('pwr-demo-mode')) { localStorage.removeItem('pwr-demo-mode'); localStorage.removeItem('pwr-planner-demo'); } } catch (e) { /* storage unavailable */ }
+const keyNow = () => KEY_REAL;
 const LEGACY_KEYS = ['my-week-my-way-v2']; // first-try planner
 
 export function uid() {
@@ -322,19 +315,18 @@ export function load() {
   try {
     const saved = raw && JSON.parse(raw);
     // Before an update changes how things are saved: keep a copy of the save exactly as it was.
-    if (saved && saved.appVersion !== APP_VERSION && !isDemo()) keepSafetyCopy(raw, 'before an update');
+    if (saved && saved.appVersion !== APP_VERSION) keepSafetyCopy(raw, 'before an update');
     const current = migrate(saved);
     if (current) { current.appVersion = APP_VERSION; return current; }
-    if (isDemo()) return fresh({ example: true }); // the demo always starts from the example week
     for (const k of LEGACY_KEYS) {
       const old = migrate(JSON.parse(localStorage.getItem(k)));
       if (old) return old; // the legacy copy is left in place
     }
   } catch (e) {
     // Never lose a save that could not be opened: it is kept as a safety copy (Settings → Restore).
-    if (raw && !isDemo()) keepSafetyCopy(raw, 'could not be opened');
+    if (raw) keepSafetyCopy(raw, 'could not be opened');
   }
-  return isDemo() ? fresh({ example: true }) : fresh();
+  return fresh();
 }
 
 // ---------- safety copies ----------
@@ -351,7 +343,6 @@ export function safetyCopies() {
 
 // data: the state, or the saved text exactly as it was. Returns true when a copy was kept.
 export function keepSafetyCopy(data, reason, { daily = false } = {}) {
-  if (isDemo()) return false; // demo changes are not her data
   try {
     let copies = safetyCopies();
     if (daily && copies.some((c) => c.daily && c.day === today())) return false;
@@ -371,14 +362,21 @@ export function readSafetyCopy(id) {
   try { return c ? migrate(JSON.parse(c.data)) : null; } catch (e) { return null; }
 }
 
+// Storage full (about 5 MB in Safari): the planner always comes first. The oldest safety copies are dropped,
+// one at a time, until the planner fits (review Dec 2: copies could fill the space after about a year).
 export function save(state) {
-  try {
-    state.updatedAt = Date.now();
-    localStorage.setItem(keyNow(), JSON.stringify(state));
-    return true;
-  } catch (e) {
-    return false;
+  state.updatedAt = Date.now();
+  let text;
+  try { text = JSON.stringify(state); } catch (e) { return false; }
+  for (let tries = 0; tries < 20; tries++) {
+    try { localStorage.setItem(keyNow(), text); return true; } catch (e) {
+      const copies = safetyCopies();
+      if (!copies.length) return false;
+      copies.sort((a, b) => b.at - a.at).pop();
+      try { if (copies.length) localStorage.setItem(COPIES_KEY, JSON.stringify(copies)); else localStorage.removeItem(COPIES_KEY); } catch (e2) { return false; }
+    }
   }
+  return false;
 }
 
 // Ask the browser not to clear our data automatically. Returns 'granted', 'not granted' or 'unsupported'.

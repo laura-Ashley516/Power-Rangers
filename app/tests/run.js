@@ -565,7 +565,7 @@ console.log('\nCritique 2 fixes (0.11.2)');
   check('times never split across lines ("1 pm" keeps together)', i18n.clock('13:00') === '1\u00a0pm' && i18n.periodHours('Morning').includes('am\u00a0–'));
   check('today is a light accent tint, not a darker beige', css.includes('.cal .slot.today { background: color-mix(in srgb, var(--accent-soft)'));
   check('switch reads Whole week | One day', html.includes('aria-pressed="true">Whole week</button>'));
-  check('team-only options sit in a closed "For the team" section', /<details class="panel team-panel">[\s\S]*id="gpuToggle"[\s\S]*id="demoToggle"[\s\S]*id="demoModeToggle"[\s\S]*id="resetBtn"[\s\S]*<\/details>/.test(html));
+  check('team-only options sit in a closed "For the team" section', /<details class="panel team-panel">[\s\S]*id="gpuToggle"[\s\S]*id="demoToggle"[\s\S]*id="resetBtn"[\s\S]*<\/details>/.test(html));
   check('Make it mine is in one place (Settings)', !html.includes('helpSetupBtn'));
   check('nothing next after the evening', nextToday({ Evening: [{ name: 'X', energy: 'green' }] }, new Date(2026, 10, 30, 22, 30)) === null);
 }
@@ -628,6 +628,36 @@ console.log('\nv0.13: first use, her planner kept as it is (Dec 1 2026)');
   const sch = emptySchedule();
   sch.Monday.Morning.push({ id: 'a', name: 'Ticked', energy: 'green', reminder: true, time: '10:00' }, { id: 'b', name: 'Not ticked', energy: 'green', reminder: false, time: '10:00' });
   check('reminders: only the activities she ticked', remindersFor(sch, 'Monday', [], 30).flatMap((x) => x.items).map((a) => a.id).join() === 'a');
+}
+
+console.log('\nv0.14: fixes from the Dec 2 review');
+{
+  const { parse } = await import('../js/voice/parser.js');
+  const wk = exampleWeek();
+  const one = (text, now, weekStart) => parse(text, { library: wk.library, schedule: wk.schedule, now, weekStart })[0];
+  const wed = new Date(2026, 11, 2, 10), sat = new Date(2026, 11, 5, 10);
+  const ev = one('add walk on tuesday evening at 7', wed);
+  check('voice: "evening at 7" is 7 pm, in the evening', ev.ok && ev.change.period === 'Evening' && ev.change.item.time === '19:00');
+  const mo = one('add walk on tuesday morning at 10', wed);
+  check('voice: "morning at 10" stays 10 am', mo.ok && mo.change.period === 'Morning' && mo.change.item.time === '10:00');
+  check('voice: "tomorrow" on the last day of the week is not put in a past day', one('add walk tomorrow morning', sat).ok === false);
+  check('voice: with a Monday start, Saturday\'s "tomorrow" is this Sunday', one('add walk tomorrow morning', sat, 'Monday').change?.day === 'Sunday');
+  check('voice: "laundry" is "Laundry in washer / dryer"', one('add laundry on friday at 8', wed).change?.item?.activityId === 'laundry' || /Laundry in/.test(one('add laundry on friday at 8', wed).summary));
+  // Storage full: the oldest safety copies make room, the planner is saved.
+  const mem2 = {};
+  let limit = Infinity;
+  globalThis.localStorage = { getItem: (k) => (k in mem2 ? mem2[k] : null), setItem: (k, v) => { const size = Object.entries({ ...mem2, [k]: String(v) }).reduce((n, [, x]) => n + x.length, 0); if (size > limit) throw new Error('QuotaExceededError'); mem2[k] = String(v); }, removeItem: (k) => delete mem2[k] };
+  for (let i = 0; i < 4; i++) keepSafetyCopy({ ...wk, n: i, pad: 'x'.repeat(3000) }, 'before an update');
+  limit = Object.values(mem2).reduce((n, x) => n + x.length, 0) + 2000; // room for less than the planner
+  const ok = save({ ...wk });
+  check('storage full: old safety copies make room and the planner is saved', ok === true && !!mem2['pwr-planner'] && safetyCopies().length < 4);
+  delete globalThis.localStorage;
+  check('demo mode is gone: nothing asks for it', (await import('../js/store.js')).isDemo() === false);
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  check('no demo banner or demo-mode switch left in the page', !/demoBanner|demoModeToggle/.test(html));
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  check('an update keeps the speech model (only old app copies are removed)', /k\.startsWith\('pwr-app-'\) && k !== CACHE/.test(sw) && sw.includes("'./js/practice.js'"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

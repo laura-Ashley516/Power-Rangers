@@ -53,6 +53,12 @@ export async function renderVoiceView() {
       ${n.status === 'repeat' ? `<p class="muted">${t('You already asked for this in an earlier note, so it was not done twice.')}</p>` : ''}</div>
       <div class="row"><audio controls preload="none" src="${audioUrl(n)}"></audio>${n.status === 'repeat' ? `<button class="small" data-anyway="${n.id}">${t('Do it anyway')}</button>` : ''}${n.status === 'error' ? `<button class="small" data-reprocess="${n.id}">${t('Listen again')}</button>` : ''}<button class="small danger" data-delete-note="${n.id}">${t('Delete')}</button></div>
     </article>`).join('') : `<p class="empty-state">${t('No voice notes yet. Use “Voice note” at the top, or record on the reminder device.')}</p>`;
+  // Only the parts that have something are shown; with nothing yet, the page is one sentence (calm-ux Dec 2:
+  // four empty boxes said "nothing" four times).
+  const part = (id, on) => $(id)?.closest('.panel')?.classList.toggle('hidden', !on);
+  part('confirmList', toConfirm.length);
+  part('toSortList', toSort.length);
+  part('changeLog', (ctx.state.changeLog || []).length);
   updateCount();
   refreshWaiting();
 }

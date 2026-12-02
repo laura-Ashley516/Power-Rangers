@@ -13,18 +13,20 @@ import { homeScreenHtml } from './tutorial.js';
 
 const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
 
+// v0.14 (Dec 2 2026): grouped in three short parts, read like a page, not a wall of identical cards (calm-ux).
 export const guideSteps = () => [
-  { icon: 'i-cal', title: t('Your week.'), text: t('Each day has Morning, Afternoon and Evening. “Whole week | One day” at the top changes the view. On a phone, the days are a list, starting today.') },
-  { icon: 'i-plus', title: t('Add an activity.'), text: t('Press “New activity”. Or drag one of “My activities” into a day (with a finger: press for a moment, then move), or tap it, then tap where it goes.') },
-  { icon: 'i-pen', title: t('Change, move or remove.'), text: t('Tap an activity: choose a new day or time, split it into smaller parts, or remove it. To have it every week, tick “Every week”.') },
-  { icon: 'i-undo', title: t('Undo.'), text: t('“Undo”, at the top, puts back your last change. You cannot break anything.') },
-  { icon: 'i-bolt', title: t('Energy.'), text: t('Circle = easy, triangle = moderate, star = high, pause = rest. The bar under a day fills up as the day gets busier. Your energy level (Settings) is how much fits in one day.'), shapes: true },
-  { icon: 'i-bell', title: t('Reminders.'), text: t('Tick “Remind me” on an activity. The reminder shows 30 minutes before, while the planner is open. Press OK and it goes away.') },
-  ...(ctx.state?.settings.showSteps !== false ? [{ icon: 'i-check', title: t('Steps to remember.'), text: t('A short list under an activity, for example what to bring. You see it in One day and on paper. Settings turns it on or off.') }] : []),
-  { icon: 'i-search', title: t('Find.'), text: t('Not sure how to do something? Tap “Find”, then choose, or type what you want in your own words.') },
-  { icon: 'i-mic', title: t('Voice note and photo.'), text: t('“Voice note”: say what to change. “From a photo”: a picture of an appointment card. Nothing changes until you say yes.') },
-  { icon: 'i-print', title: t('Paper.'), text: t('“Print”, at the top, prints the week. In One day, “Print this day” prints one day in big letters.') },
+  { group: 'basics', icon: 'i-cal', title: t('Your week.'), text: t('Each day has Morning, Afternoon and Evening. “Whole week | One day” at the top changes the view. On a phone, each day is one row, with its morning, afternoon and evening side by side.') },
+  { group: 'basics', icon: 'i-plus', title: t('Add an activity.'), text: t('Press “New activity”. Or drag one of “My activities” into a day (with a finger: press for a moment, then move), or tap it, then tap where it goes.') },
+  { group: 'basics', icon: 'i-pen', title: t('Change, move or remove.'), text: t('Tap an activity: choose a new day or time, split it into smaller parts, or remove it. To have it every week, tick “Every week”.') },
+  { group: 'basics', icon: 'i-undo', title: t('Undo.'), text: t('“Undo”, at the top, puts back your last change. You cannot break anything.') },
+  { group: 'energy', icon: 'i-bolt', title: t('Energy.'), text: t('Circle = easy, triangle = moderate, star = high, pause = rest. The bar under a day fills up as the day gets busier. Your energy level (Settings) is how much fits in one day.'), shapes: true },
+  { group: 'energy', icon: 'i-bell', title: t('Reminders.'), text: t('Tick “Remind me” on an activity. The reminder shows 30 minutes before, while the planner is open. Press OK and it goes away.') },
+  ...(ctx.state?.settings.showSteps !== false ? [{ group: 'energy', icon: 'i-check', title: t('Steps to remember.'), text: t('A short list under an activity, for example what to bring. You see it in One day and on paper. Settings turns it on or off.') }] : []),
+  { group: 'tools', icon: 'i-search', title: t('Find.'), text: t('Not sure how to do something? Tap “Find”, then choose, or type what you want in your own words.') },
+  { group: 'tools', icon: 'i-mic', title: t('Voice note and photo.'), text: t('“Voice note”: say what to change. “From a photo”: a picture of an appointment card. Nothing changes until you say yes.') },
+  { group: 'tools', icon: 'i-print', title: t('Paper.'), text: t('“Print”, at the top, prints the week. In One day, “Print this day” prints one day in big letters.') },
 ];
+const GROUPS = () => [['basics', t('The basics')], ['energy', t('Energy and reminders')], ['tools', t('Handy tools')]];
 
 // "Allow microphone?" every time (client feedback, Nov 30 2026). A website cannot ask for "always allow": only
 // Safari's own settings can. Home Screen apps have no such setting yet (WebKit bugs 327237, 280394), so there the
@@ -40,7 +42,9 @@ export const micHelpSteps = () => [
 export function renderGuide() {
   const el = $('guideSteps');
   if (el) {
-    el.innerHTML = guideSteps().map((g) => `<article class="guide-card"><span class="guide-icon">${icon(g.icon)}</span><div><h3>${esc(g.title.replace(/\.$/, ''))}</h3><p>${esc(g.text)}</p>${g.shapes ? `<p class="guide-shapes" aria-hidden="true">${['green', 'yellow', 'red', 'rest'].map((e) => `<span class="e-${e}">${shape(e)}</span>`).join('')}</p><button type="button" class="small" data-energy-level>${t('My energy level')}</button>` : ''}</div></article>`).join('');
+    const steps = guideSteps();
+    const item = (g) => `<article class="help-item"><span class="guide-icon">${icon(g.icon)}</span><div><h4>${esc(g.title.replace(/\.$/, ''))}</h4><p>${esc(g.text)}</p>${g.shapes ? `<p class="guide-shapes" aria-hidden="true">${['green', 'yellow', 'red', 'rest'].map((e) => `<span class="e-${e}">${shape(e)}</span>`).join('')}</p><button type="button" class="small" data-energy-level>${t('My energy level')}</button>` : ''}</div></article>`;
+    el.innerHTML = GROUPS().map(([id, name]) => `<section class="help-group"><h3>${esc(name)}</h3><div class="help-list">${steps.filter((g) => g.group === id).map(item).join('')}</div></section>`).join('');
   }
   const home = $('homeScreenHelp');
   if (home) { const h = homeScreenHtml(); home.innerHTML = h; home.classList.toggle('hidden', !h); }

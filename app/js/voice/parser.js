@@ -124,8 +124,11 @@ const MATCH = 0.6;
 
 function bestLibraryMatch(phrase, library) {
   let best = null;
+  const first = normalize(phrase).split(' ')[0];
+  const starts = (a) => !!first && sameWord(normalize(a.name).split(' ')[0] || '', first); // the words as said, not stemmed
   for (const a of library) {
-    const score = similarity(phrase, a.name);
+    // A name that starts with the word she said wins a near tie ("laundry" → "Laundry in washer", not "Hang laundry").
+    const score = similarity(phrase, a.name) + (starts(a) ? 0.05 : 0);
     if (score >= MATCH && (!best || score > best.score)) best = { item: a, score };
   }
   return best?.item || null;
@@ -139,8 +142,11 @@ function dayOffset(days, now) {
 }
 
 // Returns mentions with token positions: { kind:'day'|'period', value, pos, from }
-function findMentions(tokens, now) {
+function findMentions(tokens, now, weekStart = 'Sunday') {
   const out = [];
+  // "Tomorrow" on the last day of the week is next week's first day (review Dec 2: it went to a past day).
+  const todayIdx = (now.getDay() - (weekStart === 'Monday' ? 1 : 0) + 7) % 7;
+  const ahead = (n) => (todayIdx + n > 6 ? { nextWeek: true } : {});
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i], prev = tokens[i - 1], prev2 = tokens[i - 2];
     const from = prev === 'from' || prev === 'de' || prev === 'du' || (prev2 === 'from' && (prev === 'this' || prev === 'next' || prev === 'on'));
@@ -148,12 +154,12 @@ function findMentions(tokens, now) {
     if (wd < 0) wd = FR_WEEKDAYS.findIndex((d) => t === d || t === d + 's');
     if (wd >= 0) out.push({ kind: 'day', value: DAYS[wd], pos: i, from });
     else if (t === 'today' || t === 'aujourdhui') out.push({ kind: 'day', value: cap(dayOffset(0, now)), pos: i, from });
-    else if (t === 'demain') out.push({ kind: 'day', value: cap(dayOffset(1, now)), pos: i, from });
-    else if (t === 'apresdemain') out.push({ kind: 'day', value: cap(dayOffset(2, now)), pos: i, from });
+    else if (t === 'demain') out.push({ kind: 'day', value: cap(dayOffset(1, now)), pos: i, from, ...ahead(1) });
+    else if (t === 'apresdemain') out.push({ kind: 'day', value: cap(dayOffset(2, now)), pos: i, from, ...ahead(2) });
     else if (t === 'tonight') { out.push({ kind: 'day', value: cap(dayOffset(0, now)), pos: i, from }); out.push({ kind: 'period', value: 'Evening', pos: i }); }
     else if (t === 'tomorrow') {
       const after = prev === 'after' && prev2 === 'day';
-      out.push({ kind: 'day', value: cap(dayOffset(after ? 2 : 1, now)), pos: i, from });
+      out.push({ kind: 'day', value: cap(dayOffset(after ? 2 : 1, now)), pos: i, from, ...ahead(after ? 2 : 1) });
     } else if (['morning', 'mornings', 'breakfast', 'matin', 'matinee'].includes(t)) out.push({ kind: 'period', value: 'Morning', pos: i });
     else if (['afternoon', 'afternoons', 'noon', 'lunchtime', 'apresmidi', 'midi'].includes(t)) out.push({ kind: 'period', value: 'Afternoon', pos: i });
     else if (['evening', 'evenings', 'night', 'tonight', 'soir', 'soiree', 'nuit'].includes(t)) out.push({ kind: 'period', value: 'Evening', pos: i });
@@ -166,7 +172,19 @@ function findMentions(tokens, now) {
       if (ampm !== 'am' && ampm !== 'pm' && h >= 1 && h <= 6) h += 12; // "at 3" = 3 pm
       if (h > 23) continue;
       // The clock time is kept too (client feedback, Nov 2026: activities can have an hour).
-      out.push({ kind: 'period', value: h < 13 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening', pos: i, time: `${String(h).padStart(2, '0')}:${min}` });
+      out.push({ kind: 'period', value: h < 13 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening', pos: i, time: `${String(h).padStart(2, '0')}:${min}`, ampm: ampm === 'am' || ampm === 'pm' });
+    }
+  }
+  // "Evening at 7" is 7 pm, not 7 am (review Dec 2). A clock time said without am / pm follows the time of day
+  // said with it; if it still does not fit, the time of day wins and the clock time is dropped.
+  const said = out.find((m) => m.kind === 'period' && !m.time);
+  if (said) {
+    for (const m of out) {
+      if (m.kind !== 'period' || !m.time || m.ampm) continue;
+      let h = parseInt(m.time, 10);
+      if (said.value !== 'Morning' && h < 12) h += 12;
+      const fits = (said.value === 'Morning' && h < 13) || (said.value === 'Afternoon' && h >= 12 && h < 18) || (said.value === 'Evening' && h >= 17);
+      if (fits) { m.time = `${String(h).padStart(2, '0')}:${m.time.split(':')[1]}`; m.value = said.value; } else { delete m.time; m.value = said.value; }
     }
   }
   return out;
@@ -266,7 +284,8 @@ export function parse(text, ctx) {
 
 function parseOne(tokens, ctx, now, newId) {
   const text = tokens.join(' ');
-  const mentions = findMentions(tokens, now);
+  const mentions = findMentions(tokens, now, ctx.weekStart);
+  if (mentions.some((m) => m.nextWeek)) return { ok: false, text, reason: t('That day is in next week. Open next week, then add it there.') };
   const dayMentions = mentions.filter((m) => m.kind === 'day');
   const periods = pairPeriods(mentions);
   const phrase = activityPhrase(tokens);

@@ -7,7 +7,7 @@ import { DAYS, PERIODS, PERIOD_TIMES, REMINDER_LEAD_MIN, periodOfTime } from './
 import { ctx, commit, change, snapshotUndo, undo } from './context.js';
 import { uid, isAppointment } from './store.js';
 import { openAppointmentCard } from './ui-appointment.js';
-import { $, esc, shape, shapeText, energyLabel, toast, showModal, showPanelModal, closeModal, energyPicker, orderedDays } from './ui-kit.js';
+import { $, esc, shape, shapeText, energyLabel, toast, showModal, showPanelModal, closeModal, energyPicker, orderedDays, dayName, currentPeriodIndex } from './ui-kit.js';
 import { placeInto, openSplit } from './ui-week.js';
 import { iconFor, ICON_CHOICES, drawing } from './icons.js';
 import { t, tDay, tPeriod, tPeriodHours, where, clock } from './i18n.js';
@@ -148,7 +148,18 @@ export function openAddChooser() {
   modal.querySelector('[data-way]')?.focus({ preventScroll: true });
 }
 
-export function createAndScheduleActivity(day = days()[0], period = 'Morning') {
+// Where a new activity goes first (review Dec 2: it always said Sunday morning, a day that may be over):
+// the day open in One day, or today and the time of day now on this week, or the first day of another week.
+function defaultWhen() {
+  const list = days();
+  const today = dayName(new Date());
+  const pi = Math.min(2, Math.max(0, currentPeriodIndex(new Date())));
+  const day = ctx.state.settings.layout === 'day' && ctx.dayShown && list.includes(ctx.dayShown) ? ctx.dayShown
+    : ctx.weekOffset === 0 ? today : list[0];
+  return [day, day === today && ctx.weekOffset === 0 ? PERIODS[pi] : 'Morning'];
+}
+
+export function createAndScheduleActivity(day = defaultWhen()[0], period = defaultWhen()[1]) {
   showModal(t('New activity'), `
     <div class="field"><label for="fName">${t('Name')}</label><input id="fName" name="name" required maxlength="60" placeholder="${esc(t('e.g. Water the plants'))}"></div>
     <div style="margin-top:12px">${energyPicker('energy', 'green')}</div>

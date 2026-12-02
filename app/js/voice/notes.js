@@ -104,7 +104,7 @@ export async function saveNote({ source, bytes, mime, recordedAt, deviceKey = nu
 // when she presses the one "Yes, do it" button. Used by voice notes (iPad and device) and typed commands.
 // A plan is plain data (stored with the note), so a device note can wait for her OK until she opens the planner.
 export function planText(text, { now = new Date() } = {}) {
-  const parsed = parse(text, { library: ctx.state.library, schedule: ctx.state.schedule, now, newId: uid });
+  const parsed = parse(text, { library: ctx.state.library, schedule: ctx.state.schedule, now, newId: uid, weekStart: ctx.state.settings.weekStart });
   let state = ctx.state;
   return parsed.map((p) => {
     if (!p.ok) return { ok: false, text: p.text, reason: p.reason };
@@ -117,6 +117,8 @@ export function planText(text, { now = new Date() } = {}) {
 
 // Apply the understood part of a plan, as ONE change (one Undo). Returns the results to show.
 export function applyPlan(plan, { noteId = null, heard = '', noteAt = null, allowRepeat = true } = {}) {
+  // Voice changes are about this week: if another week is on screen, go back to this week first (review Dec 2).
+  if (ctx.weekOffset !== 0) document.dispatchEvent(new CustomEvent('pwr:this-week'));
   let state = ctx.state;
   const results = [];
   for (const p of plan) {

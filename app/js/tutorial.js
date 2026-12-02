@@ -17,6 +17,7 @@ import { exportBackup, importBackup, keepSafetyCopy } from './store.js';
 import { $, showPanelModal, closeModal, toast } from './ui-kit.js';
 import { t } from './i18n.js';
 import { openSetup } from './setup.js';
+import { offerPractice } from './practice.js';
 
 export const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const isStandalone = () => navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
@@ -139,7 +140,7 @@ export function startLiveTour() {
     const a = e.target.closest('[data-tour]')?.dataset.tour;
     if (a === 'skip') close();
     if (a === 'back' && i > 0) { i--; show(); }
-    if (a === 'next') { i++; if (i >= steps.length) { close(); toast(t('You can see the tour again any time in Help.'), 5000); } else show(); }
+    if (a === 'next') { i++; if (i >= steps.length) { close(); setTimeout(offerPractice, 300); } else show(); } // then a small, optional offer to practise (v0.14)
   });
   show();
 }

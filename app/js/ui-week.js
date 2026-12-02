@@ -4,7 +4,7 @@
 //
 // Track: A - Interface
 
-import { openEnergyLevel } from './energy-level.js';
+import { openEnergyLevel, levelName } from './energy-level.js';
 import { DAYS, PERIODS, ENERGY, DAY_LOAD_LIMIT } from './config.js';
 import { ctx, commit, change, undo } from './context.js';
 import { checkDay, suggestBalance, splitChanges, daySignature, openWeek, weekFromSeries, sortByTime, copyOfferFor } from './rules.js';
@@ -59,15 +59,15 @@ export function budgetHtml(check, { word = false, day = null } = {}) {
 }
 
 // What she sees after tapping a day's energy bar.
-const pts = (n) => String(Math.round(n * 10) / 10);
 export function openDayEnergy(day) {
   const check = checkDay(ctx.state.schedule, day);
   const ideas = check.over ? suggestBalance(ctx.state.schedule, { keep: keptDays() }).filter((p) => p.fromDay === day) : [];
   const title = check.over ? t('{day} is fuller than your rules', { day: tDay(day) }) : `${tDay(day)}: ${dayWord(check)}`;
-  const modal = showPanelModal(title, `<p class="muted">${t('{load} points. A full day for you is {limit}.', { load: pts(check.load), limit: pts(check.limit) })}</p>
+  // In words and with the bar, never with numbers (client: no numbers or percentages; review Dec 2).
+  const modal = showPanelModal(title, `<div class="budget-big">${budgetHtml(check, { word: true })}</div><p class="muted">${check.over ? t('This day holds more than your energy level ({level}).', { level: levelName().toLowerCase() }) : t('Your energy level: {level}.', { level: levelName().toLowerCase() })}</p>
     <div class="menu-list">
       ${check.over ? (ideas.length ? `<button type="button" class="primary" data-de="lighter">${t('See ideas to make {day} lighter', { day: dayInText(day) })}<small>${t('Nothing changes until you choose.')}</small></button>` : `<p class="muted">${t('No easy moves found for this day. You can keep it as it is, or move something yourself.')}</p>`) : ''}
-      <button type="button" data-de="energy">${t('What a full day looks like for me')}<small>${t('Build a full day for you.')}</small></button>
+      <button type="button" data-de="energy">${t('My energy level')}<small>${t('How much fits in one day before you get too tired.')}</small></button>
       ${check.over ? `<button type="button" data-de="keep">${t('Keep {day} as it is', { day: dayInText(day) })}<small>${t('For a day you cannot change, like a visit.')}</small></button>` : ''}
     </div><div class="modal-actions"><button type="button" id="deClose">${t('Close')}</button></div>`);
   $('deClose').onclick = closeModal;
@@ -148,14 +148,17 @@ export function renderKey() {
     `<span class="key-item key-icon"><svg class="i" aria-hidden="true"><use href="#i-speak"/></svg> ${t('Read the day aloud')}</span>`,
   ].join('');
   el.innerHTML = ['green', 'yellow', 'red', 'rest'].map((e) => `<span class="key-item">${shape(e)} ${energyLabel(e)}</span>`).join('') + extra
-    + `<span class="key-logic">${t('More points = more energy. The black star is a high-energy activity.')}</span>`;
+    + `<span class="key-logic">${t('The more corners a shape has, the more energy it takes.')}</span>`;
 }
 
 // The calendar is a grid, like her paper calendar: one column per day with a clear line between days,
 // and Morning / Afternoon / Evening as rows that line up across the whole week.
 // A phone (under 600 pt, or a phone on its side) shows the week as a list: 7 columns do not fit.
-const stackedQuery = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 599px), (max-height: 479px)') : null;
+// v0.14 (Dec 2 2026): a phone, an iPad held upright and a narrow window show the week turned on its side (one row
+// per day, the three times of day as columns), so names never break in the middle of a word and the whole week fits.
+const stackedQuery = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 899px), (max-height: 479px)') : null;
 export const stackedWeek = () => !!stackedQuery?.matches;
+stackedQuery?.addEventListener?.('change', () => { if (ctx.state) renderWeek(); });
 
 export function renderWeek() {
   const { state } = ctx;
@@ -175,7 +178,7 @@ export function renderWeek() {
   // Header row: an empty corner over the period column, then one header per day (big date, like a wall calendar).
   // Tapping a day's header opens it in "One day" below.
  const headCell = (c, i, word = false) => `<div class="cal-head${c.isToday ? ' today' : ''}${c.check.over ? ' over' : ''}${i === 6 ? ' col-last' : ''}" role="columnheader"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${tDay(c.day)}</span><span class="day-num">${c.date.getDate()}</span><span class="day-date">${c.isToday ? `<b class="today-word">${t('Today')}</b>` : fmtDate(c.date, { month: 'short' })}</span></button><button type="button" class="read-day-btn" data-read-day="${c.day}" aria-label="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}" title="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}"><svg class="i" aria-hidden="true"><use href="#i-speak"/></svg></button>${budgetHtml(c.check, { day: c.day, word })}</div>`;
-  const head = '<div class="cal-corner" aria-hidden="true"></div>' + cols.map((c, i) => headCell(c, i)).join('');
+  const head = '<div class="cal-corner" aria-hidden="true"></div>' + cols.map((c, i) => headCell(c, i, true)).join(''); // the word under each bar too (calm-ux Dec 2: critics could not read the bar alone)
  // One row per time of day: the label on the left, then one box per day.
   const periodCell = (period, pi) => `<div class="cal-period${pi === PERIODS.length - 1 ? ' row-last' : ''}" role="rowheader">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span><span class="period-hours">${periodHours(period)}</span></div>`;
   const slotCell = (c, period, pi, i) => {
@@ -185,17 +188,16 @@ export function renderWeek() {
   };
   const rows = PERIODS.map((period, pi) => periodCell(period, pi) + cols.map((c, i) => slotCell(c, period, pi, i)).join('')).join('');
   if (stackedWeek()) {
-    // Phone (Dec 1 2026): the whole week as a list, one day under the other, each with its morning, afternoon and
-    // evening. Same boxes as the grid, so dragging, tapping to place and opening an activity work the same way.
-    grid.className = 'cal cal-stack';
+    // Phone (v0.14, Dec 2 2026): the whole week on one screen, like a small paper calendar turned on its side:
+    // one row per day, Morning / Afternoon / Evening as three columns. Before, each day filled a whole screen and
+    // only one day was visible at a time. Same boxes as the big grid, so dragging, tap-to-place and opening an
+    // activity work the same way; a day's name opens it in One day, with every detail.
+    grid.className = 'cal cal-phone';
     grid.removeAttribute('role');
-    grid.innerHTML = cols.map((c) => `<section class="stack-day${c.isToday ? ' today' : ''}" aria-label="${esc(`${tDay(c.day)} ${fmtDate(c.date, { month: 'long', day: 'numeric' })}`)}">${headCell(c, 6, true)}${PERIODS.map((period, pi) => periodCell(period, pi) + slotCell(c, period, pi, 6)).join('')}</section>`).join('')
-      .replace(/ role="(columnheader|rowheader|gridcell)"/g, ''); // a list, not a table
-    // A phone opens the list at today, once (calm-ux, Dec 1 2026); after that it stays where she scrolled.
-    if (!ctx.phoneAtToday && ctx.weekOffset === 0) {
-      ctx.phoneAtToday = true;
-      requestAnimationFrame(() => { const el = grid.querySelector('.stack-day.today'); if (el && el.previousElementSibling) el.scrollIntoView({ block: 'start' }); });
-    }
+    const pHead = `<div class="pw-corner" aria-hidden="true"></div>${PERIODS.map((p) => `<div class="pw-period" aria-hidden="true">${PERIOD_ICON[p]}<span>${tPeriod(p)}</span></div>`).join('')}`;
+    const pDay = (c) => `<div class="pw-day${c.isToday ? ' today' : ''}${c.check.over ? ' over' : ''}"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${esc(fmtDate(c.date, { weekday: 'short' }))}</span><span class="day-num">${c.date.getDate()}</span></button>${budgetHtml(c.check, { day: c.day, word: true })}</div>`;
+    grid.innerHTML = pHead + cols.map((c, i) => pDay(c) + PERIODS.map((period, pi) => slotCell(c, period, pi, i)).join('')).join('');
+    grid.querySelectorAll('[role="gridcell"]').forEach((el) => el.removeAttribute('role'));
   } else {
     grid.className = 'cal';
     grid.setAttribute('role', 'grid');

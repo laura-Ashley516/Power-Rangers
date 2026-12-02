@@ -179,9 +179,10 @@ function renderIndicator(text) {
   if (!el) return;
   const can = !!navigator.mediaDevices?.getUserMedia;
   const on = !!ctx.state?.settings.wakeWord;
-  // Only shown while listening is turned on (Settings → Voice), so she can turn it off in one tap. When it is off,
-  // nothing sits at the top (calm-ux review Dec 1: an ear saying "Off" made no sense to new users).
-  el.classList.toggle('hidden', !can || !on);
+  // Shown once she has turned listening on at least once, and then it stays, on or off (Dec 2 2026: it vanished
+  // when turned off, so she could not turn it back on from the top). Someone who never used it does not see it.
+  const used = on || !!ctx.state?.settings.wakeUsed;
+  el.classList.toggle('hidden', !can || !used);
   el.setAttribute('aria-checked', on);
   const w = { word: wakeWordLabel() };
   // Until "Hey Cal" is trained, the switch says plain words: it never shows the test word, which is not the word
@@ -195,10 +196,14 @@ function renderIndicator(text) {
   if (short) short.textContent = on ? t('On') : t('Off');
   el.classList.toggle('on', on);
   el.classList.toggle('live', on && !!audio && !paused && !needsResume);
+  // Settings → Voice says the word that really works (review Dec 2: it said "Hey Cal" while the test word was on).
+  const title = $('wakeTitle'), about = $('wakeText');
+  if (title) title.textContent = t('Listen for “{word}”', w);
+  if (about) about.textContent = `${t('Say “{word}” and a voice note starts.', w)} ${t('Works only while the planner is open and on screen. Understood on this iPad, nothing is sent online.')}${plain ? ' ' + t('“Hey Cal” is still being trained; until then the word is “{word}”.', w) : ''}`;
 }
 
 export async function setWakeWord(on) {
-  commit({ ...ctx.state, settings: { ...ctx.state.settings, wakeWord: on } });
+  commit({ ...ctx.state, settings: { ...ctx.state.settings, wakeWord: on, ...(on ? { wakeUsed: true } : {}) } });
   if (on) {
     const ok = await startListening();
     if (ok) toast(wakeWordIsTest() ? t('Listening for “{word}” (test word until “Hey Cal” is trained).', { word: wakeWordLabel() }) : t('Listening for “{word}”.', { word: wakeWordLabel() }));

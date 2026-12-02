@@ -4,7 +4,7 @@
 // Track: shared (keep this file small; put features in their own module)
 
 import { APP_VERSION, PERIODS, PERIOD_TIMES } from './config.js';
-import { ctx, commit, change, undo, onRender } from './context.js';
+import { ctx, commit, change, undo, onRender, render } from './context.js';
 import { load, save, fresh, requestPersistence, exportBackup, importBackup, keepSafetyCopy, safetyCopies, readSafetyCopy, deviceSignature } from './store.js';
 import { $, toast, currentPeriodIndex, dayName, esc } from './ui-kit.js';
 import { openWeek, nextToday } from './rules.js';
@@ -24,10 +24,10 @@ import { startReminders, checkReminders, redrawReminder, appRemindersOn } from '
 import { initWakeWord, setWakeWord, redrawWakeSwitch } from './voice/wakeword.js';
 import { openPhoto } from './photo.js';
 import { maybeStartTutorial, startLiveTour } from './tutorial.js';
+import { startPractice } from './practice.js';
 import { openEnergyLevel, levelName, syncDayLimit } from './energy-level.js';
 import { openSetup } from './setup.js';
 import { openFind } from './find.js';
-import { isDemo, setDemo, resetDemo } from './store.js';
 
 ctx.state = load();
 syncDayLimit(); // her energy level is kept in the planner now (v0.13); an older planner brings this iPad's one in
@@ -85,8 +85,6 @@ function applySettings() {
   $('wakeToggle').setAttribute('aria-checked', !!s.wakeWord);
   $('gpuToggle').setAttribute('aria-checked', !!s.fastSpeech);
   setGpu(s.fastSpeech);
-  $('demoModeToggle').setAttribute('aria-checked', isDemo());
-  $('demoBanner').classList.toggle('hidden', !isDemo());
   renderSaveLine();
   applyLayout();
 }
@@ -139,17 +137,23 @@ function updateClock() {
   $('topDate').textContent = fmtDate(now, { weekday: 'long', month: 'long', day: 'numeric' });
   const pi = currentPeriodIndex(now);
   const p = pi >= 0 && pi <= 2 ? PERIODS[pi] : null;
-  const next = nextToday(scheduleFor(0)[dayName(now)], now);
+  const today = scheduleFor(0)[dayName(now)];
+  const next = nextToday(today, now);
+  // What is happening now first (review Dec 2: with an activity marked "Now", the top said "Nothing else planned").
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+  const nowItems = p ? (today?.[p] || []).filter((a) => !a.time || (toMin(a.time) <= mins && mins < toMin(a.time) + (a.duration || 60))) : [];
+  const nowHtml = nowItems.length ? `${t('Now:')} <b>${esc(nowItems.map((a) => a.name).join(', '))}</b>` : '';
   const nextHtml = next
     ? `${t('Next:')} <b>${esc(next.a.name)} ${next.a.time ? esc(t('at {time}', { time: clock(next.a.time) })) : esc(next.period === p ? '' : thisPeriod(next.period))}</b>`
-    : t('Nothing else planned today');
+    : nowItems.length ? '' : t('Nothing else planned today');
   // Outside the three times of day, a quiet word instead of nothing (critique Nov 30): "Night" after 10 pm,
   // "Early morning" before 9 am.
   const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
   const period = p ? `${icon(PERIOD_SVG[p])}<b>${esc(tPeriod(p))}</b> <span class="top-hours">${esc(periodHours(p))}</span>`
     : pi > 2 ? `${icon('i-moon')}<b>${esc(t('Night'))}</b>`
     : `${icon('i-sun')}<b>${esc(t('Early morning'))}</b> <span class="top-hours">${esc(t('Morning starts at {time}', { time: clock(`${PERIOD_TIMES.Morning.start}:00`) }))}</span>`;
-  $('topNow').innerHTML = `<span class="top-period">${period}</span><span class="top-sep" aria-hidden="true">·</span><span class="top-next">${nextHtml}</span>`;
+  $('topNow').innerHTML = `<span class="top-period">${period}</span><span class="top-sep" aria-hidden="true">·</span>${[nowHtml, nextHtml].filter(Boolean).map((h) => `<span class="top-next">${h}</span>`).join('<span class="top-sep" aria-hidden="true">·</span>')}`;
 }
 
 onRender(syncDayLimit); // after Undo, a restore or a backup: the energy rules use the planner's level
@@ -197,6 +201,7 @@ document.addEventListener('click', (e) => { if (e.target.closest?.('[data-energy
 $('prevWeekBtn').onclick = () => changeWeek(ctx.weekOffset - 1);
 $('nextWeekBtn').onclick = () => changeWeek(ctx.weekOffset + 1);
 $('todayWeekBtn').onclick = () => changeWeek(0);
+document.addEventListener('pwr:this-week', () => changeWeek(0));
 $('undoBtn').onclick = undo;
 $('voiceBtn').onclick = openVoiceModal;
 $('voiceRecordBtn2').onclick = openVoiceModal;
@@ -230,6 +235,8 @@ $('setupBtn').onclick = startSetup;
 $('langSelect').onchange = (e) => setLanguage(e.target.value);
 $('tutorialBtn').onclick = startLiveTour;
 $('helpTutorialBtn').onclick = startLiveTour;
+$('helpPracticeBtn').onclick = startPractice;
+document.addEventListener('pwr:practice', startPractice);
 $('appRemindToggle').onclick = () => { setting('appReminders', !appRemindersOn()); checkReminders(); };
 $('soundToggle').onclick = () => setting('reminderSound', ctx.state.settings.reminderSound === false);
 $('stepsToggle').onclick = () => { setting('showSteps', ctx.state.settings.showSteps === false); toast(ctx.state.settings.showSteps ? t('Steps to remember: on. Add them when you add or change an activity.') : t('Steps to remember: off. Steps you wrote are kept.'), 6000); };
@@ -237,12 +244,6 @@ $('planStyleSelect').onchange = (e) => { setting('planStyle', e.target.value); t
 $('energyLevelBtn').onclick = openEnergyLevel;
 $('gpuToggle').onclick = () => { setting('fastSpeech', !ctx.state.settings.fastSpeech); toast(ctx.state.settings.fastSpeech ? t('Graphics chip on. It is used for the next voice note.') : t('Graphics chip off.')); };
 $('wakeToggle').onclick = () => setWakeWord(!ctx.state.settings.wakeWord); // a tap: also what the iPad needs to start the microphone
-$('demoModeToggle').onclick = () => {
-  if (!isDemo() && !confirm(t('Turn on demo mode? Visitors see an example week. Your own planner is kept apart, unchanged, and comes back when demo mode is off.'))) return;
-  setDemo(!isDemo());
-};
-$('demoExit').onclick = () => setDemo(false);
-$('demoReset').onclick = () => { if (confirm(t('Start the demo again with the example week?'))) resetDemo(); };
 $('printGuideBtn').addEventListener('click', printGuide);
 $('openAddActivity').onclick = () => activityForm();
 $('weeklyAddActivity').onclick = openAddChooser; // Type it / Say it / From a photo (round 4)
@@ -484,12 +485,36 @@ ctx.state.settings.layout = ctx.state.settings.startView === 'day' && !phoneQuer
 commit(ctx.state);
 updateClock();
 let shownPi = currentPeriodIndex(new Date());
+// A new week while the planner stays open (the Home Screen app stays open for days; review Dec 2): on Sunday
+// morning the planner moves to the new week by itself, like it does when it is opened. Never in the middle of a
+// drag, a placing or an open window.
+function turnWeekIfNeeded() {
+  if (ctx.weekOffset !== 0 || ctx.state.shownWeek === weekKey(0)) return false;
+  if (document.body.classList.contains('dragging') || ctx.placing || $('modalRoot')?.innerHTML) return false;
+  const { state, newWeek } = toThisWeek(ctx.state);
+  ctx.undoStack = [];
+  commit(state);
+  keepSafetyCopy(ctx.state, 'daily copy', { daily: true });
+  if (newWeek && Object.keys(state.series || {}).length) toast(t('A new week: your weekly activities are in their usual places.'), 5000);
+  return true;
+}
 setInterval(() => { // "Now" moves on through the day
+  if (turnWeekIfNeeded()) return;
   updateClock();
   renderDaily();
   const pi = currentPeriodIndex(new Date());
   if (pi !== shownPi && !document.body.classList.contains('dragging') && !ctx.placing) { shownPi = pi; renderWeek(); }
 }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') turnWeekIfNeeded(); });
+// The planner open in two tabs (review Dec 2): a change in one tab is read by the other, so an older tab never
+// saves its old copy over the newer one.
+window.addEventListener('storage', (e) => {
+  if (e.key !== 'pwr-planner' || !e.newValue) return;
+  const next = load();
+  ctx.undoStack = []; ctx.placing = null;
+  ctx.state = toThisWeek(next).state;
+  render(); // no save here: the other tab already saved it (saving back would bounce between the tabs)
+});
 startReminders();
 startNotePickup(); // over Wi-Fi: the device's voice notes arrive by themselves
 initWakeWord(() => openVoiceModal({ autoStart: true })); // "Hey Cal" (only if she turned it on)

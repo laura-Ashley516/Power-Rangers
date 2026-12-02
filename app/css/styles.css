@@ -126,7 +126,9 @@ button.small { min-height: 48px; padding: 8px 14px; font-size: var(--fs-m); }
 
 /* energy used in a day: a thin bar and "4½ of 5½" (no percentages) */
 .budget { display: flex; align-items: center; gap: 8px; font-size: var(--fs-s); color: var(--muted); }
-.budget-bar { flex: 1; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; min-width: 40px; }
+/* The empty part of the bar is visible (calm-ux Dec 2: it was the same colour as the day's header, so every bar
+   looked like a short line and nobody could tell how full a day was). */
+.budget-bar { flex: 1; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--line-strong) 45%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); overflow: hidden; min-width: 40px; }
 .budget-fill { height: 100%; border-radius: 99px; background: var(--easy-mark); }
 .budget.mid .budget-fill { background: var(--mod-mark); }
 .budget.over .budget-fill { background: var(--high-mark); }
@@ -493,7 +495,7 @@ body[data-theme="dim"] .budget.over .budget-fill { background: #ff6b5e; }
 /* Legend under the week */
 .energy-key { align-items: center; }
 .key-item { display: inline-flex; align-items: center; gap: 6px; }
-.key-logic { flex-basis: 100%; }
+.key-logic { flex-basis: auto; }
 
 /* Top bar: save line and language */
 .save-line { font-size: var(--fs-s); color: var(--muted); text-wrap: balance; }
@@ -879,22 +881,42 @@ button.round { min-width: 48px; padding: 0; }
 @media (max-width: 599px) { .find-chips { grid-template-columns: 1fr; } }
 .menu-list button.primary small { color: inherit; opacity: .92; } /* readable on the green button */
 
-/* Phone (Dec 1 2026): the whole week as a list, one day under the other. Each day keeps the grid's look: its date and
-   energy at the top, then morning, afternoon and evening, the time of day on the left. */
-.cal.cal-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; background: transparent; border: 0; border-radius: 0; overflow: visible; }
-.stack-day { display: grid; grid-template-columns: 76px minmax(0, 1fr); background: var(--surface); border: 2px solid var(--line-strong); border-radius: 14px; overflow: hidden; scroll-margin-top: 12px; }
-.stack-day.today { border-color: var(--accent); }
-.cal-stack .cal-head { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 10px; border-right: 0; text-align: left; }
-.cal-stack .cal-head .day-title { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 0; justify-items: start; text-align: left; }
-.cal-stack .cal-head .day-name { font-size: var(--fs-l); color: var(--ink); }
-.cal-stack .cal-head .day-num { font-size: var(--fs-l); }
-.cal-stack .cal-head .budget-btn { grid-column: 1 / -1; justify-content: flex-start; margin: 0; }
-.cal-stack .cal-head .budget span { display: inline; }
-.cal-stack .cal-head .budget-bar { max-width: 120px; }
-.cal-stack .cal-period { padding: 6px 4px; font-size: var(--fs-s); }
-.cal-stack .cal-period .period-hours { white-space: normal; line-height: 1.2; }
-.cal-stack .slot { min-height: 60px; padding: 6px; }
-.cal-stack .activity-name { font-size: 1em; hyphens: manual; -webkit-hyphens: manual; }
+/* Phone, iPad upright, narrow window (v0.14, Dec 2 2026): the whole week on one screen, turned on its side.
+   One row per day (short day name, date, energy bar), Morning / Afternoon / Evening as three columns. */
+.cal.cal-phone { grid-template-columns: clamp(58px, 13%, 96px) repeat(3, minmax(0, 1fr)); min-width: 0; width: 100%; }
+.pw-corner, .pw-period { background: var(--surface-2); border-bottom: 2px solid var(--line-strong); }
+.pw-corner { border-right: 1px solid var(--line-strong); }
+.pw-period { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 2px; font-size: .82em; font-weight: 600; color: var(--ink); border-right: 1px solid var(--line-strong); min-width: 0; }
+.pw-period:nth-child(4) { border-right: 0; }
+.pw-period .period-icon { width: 17px; height: 17px; flex: none; color: var(--muted); }
+@container week (min-width: 600px) { .pw-period { font-size: var(--fs-s); gap: 6px; } .pw-period .period-icon { width: 20px; height: 20px; } }
+.pw-day { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; padding: 6px 6px; background: var(--surface-2); border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); min-width: 0; }
+.pw-day.today { background: var(--accent-soft); }
+.pw-day .day-title { display: grid; justify-items: center; gap: 0; padding: 0; min-height: 44px; align-content: center; }
+.pw-day .day-name { font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+.pw-day .day-num { font-size: 1.2em; font-weight: 600; line-height: 1.15; color: var(--ink); }
+.pw-day.today .day-name { color: var(--ink); }
+.pw-day.today .day-num { color: var(--accent-ink); background: var(--accent); border-radius: 999px; min-width: 1.8em; text-align: center; }
+.pw-day .budget-btn { width: 100%; min-height: 24px; padding: 4px 2px; justify-content: center; }
+.pw-day .budget-bar { min-width: 0; max-width: 64px; }
+.pw-day .too-full, .pw-day .budget span { display: none; }
+.cal-phone .slot { min-height: 56px; padding: 3px; gap: 3px; border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); }
+.cal-phone .slot[data-period="Evening"] { border-right: 0; }
+.cal-phone .slot.row-last { border-bottom: 1px solid var(--line-strong); }
+.cal-phone .slot.col-last, .cal-phone .pw-day:nth-last-child(4) { border-bottom: 0; }
+.cal-phone .activity-card { padding: 4px 5px; min-height: 36px; border-radius: 8px; gap: 3px; }
+.cal-phone .activity-name { font-size: .84em; line-height: 1.22; hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 8 3 3; -webkit-hyphenate-limit-before: 3; -webkit-hyphenate-limit-after: 3; overflow-wrap: break-word; } /* a syllable break first; a very long word wraps instead of spilling out */
+.cal-phone .fixed-lock, .cal-phone .rest-hint, .cal-phone .moved-note, .cal-phone .new-mark { display: none; }
+.cal-phone .slot.now { padding-bottom: 26px; }
+.cal-phone .slot.now::after { right: 4px; bottom: 4px; }
+/* An upright iPad has room for more: bigger names and the word under each bar. */
+@container week (min-width: 600px) {
+  .cal-phone .activity-name { font-size: var(--fs-card); }
+  .cal-phone .activity-card { padding: 7px 8px; }
+  .cal-phone .fixed-lock { display: inline; }
+  .pw-day .budget-btn { flex-direction: column; gap: 3px; }
+  .pw-day .budget span { display: block; font-size: .82em; text-align: center; line-height: 1.15; }
+}
 
 /* ---------- v0.13 (Dec 1 2026): Settings, Help, energy level, first use ---------- */
 /* Settings: one calm column, the same row everywhere (what it is on the left, the control on the right). */
@@ -964,3 +986,107 @@ button.round { min-width: 48px; padding: 0; }
 .dur .i { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
 .key-icon { display: inline-flex; align-items: center; gap: 6px; }
 .key-icon .icon, .key-icon .i { width: 1.1em; height: 1.1em; }
+
+/* v0.14 phone top (Dec 2 2026): less above the week, so the whole week is on the first screen.
+   Row 1: Whole week | One day. Row 2: arrows and dates, then Undo and Find as pictures (their words stay for
+   screen readers). Print is in Find on a phone. The "Saved" line stays on the iPad, where she plans. */
+@media (max-width: 599px), (max-height: 479px) {
+  .topbar .save-copy:not(:has(.warn)) { display: none; } /* a problem saving is still shown */
+  .top-brand { font-size: .9em; }
+  .calendar-toolbar { grid-template-columns: 48px minmax(0, 1fr) 48px 48px 48px; gap: 6px; }
+  #weekRangeLabel { grid-column: auto; text-align: center; }
+  #prevWeekBtn, #nextWeekBtn { min-width: 0; }
+  #printBtn { display: none; }
+  #todayWeekBtn { grid-column: 1 / -1; order: 8; flex-direction: row; }
+  .week-tools button { padding: 0; min-height: 48px; }
+  .week-tools button > span:not(.nav-count) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .week-tools button .i { width: 1.4em; height: 1.4em; }
+  .view-switch button { min-height: 44px; }
+}
+
+/* The key sits right above the week, where the shapes are read (calm-ux Dec 2: under the grid it was off screen and
+   all four critics said "no legend"). On a phone it stays under the week, which fits on the screen there. */
+.week-main { display: flex; flex-direction: column; }
+.week-main > .energy-key { order: -1; margin: 0 0 10px; }
+@media (max-width: 599px), (max-height: 479px) { .week-main > .energy-key { order: 0; margin: 10px 0 0; } }
+
+/* v0.14 (Dec 2 2026): a phone uses a slightly smaller text scale, so a whole week fits and it looks tidy.
+   Every size follows the base, and the person's own choice (Small … Extra large) still steps it up or down. */
+@media (max-width: 599px) {
+  html[data-size="small"] { --base: 13.5px; }
+  html[data-size="standard"], :root:not([data-size]) { --base: 15px; }
+  html[data-size="large"] { --base: 17px; }
+  html[data-size="xlarge"] { --base: 19px; }
+  .top-date strong { font-size: 1.2em; }
+}
+
+/* v0.14 Settings (Dec 2 2026): grouped, two columns on a wide screen, rare lists folded.
+   Each group has a small picture and a title; every row is "what it is" on the left, the control on the right. */
+.settings { max-width: 1180px; }
+.settings-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--gap-group); align-items: start; }
+@media (min-width: 1100px) { .settings-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.settings-col { display: grid; gap: 0; min-width: 0; }
+.settings .panel { margin-bottom: 18px; }
+.set-h { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: var(--fs-l); }
+.set-h .i { width: 1.15em; height: 1.15em; color: var(--accent); flex: none; }
+body[data-theme="dim"] .set-h .i { color: var(--accent); }
+.settings-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px 18px; margin-bottom: 18px; }
+.hero-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); }
+.hero-icon .i { width: 26px; height: 26px; }
+.hero-text h3 { margin: 0; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.hero-actions button { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 760px) {
+  .settings-hero { grid-template-columns: auto minmax(0, 1fr); }
+  .hero-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .hero-actions button { flex: 1 1 auto; justify-content: center; }
+}
+.setting-fold { border-top: 1px solid var(--line); }
+.setting-fold:first-child { border-top: 0; }
+.setting-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 12px 0; cursor: pointer; list-style: none; }
+.setting-fold > summary::-webkit-details-marker { display: none; }
+.setting-fold > summary span { display: grid; gap: 2px; }
+.setting-fold > summary small { color: var(--muted); font-size: var(--fs-s); font-weight: 400; }
+.setting-fold > summary::after { content: ""; flex: none; width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: 0 6px 4px 0; }
+.setting-fold[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
+.setting-fold[open] > summary { padding-bottom: 6px; }
+.setting-fold > div { padding-bottom: 14px; }
+.setting-row:has(+ .setting-fold) { border-bottom: 0; }
+.settings .setting-row select { max-width: 52%; }
+@media (max-width: 599px) { .settings .setting-row select { max-width: 100%; width: 100%; } .settings .panel { padding: 16px; } }
+.settings fieldset.setting-row { flex-direction: column; align-items: stretch; gap: 10px; }
+.settings fieldset.setting-row .size-options { flex: none; width: 100%; }
+.settings .setting-row select { max-width: 58%; }
+
+/* v0.14 Help (Dec 2 2026): a short guide in three parts, each a calm panel with its topics side by side.
+   No box around each topic: space and the small picture separate them (calm-ux: fewer frames). */
+.help-start { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; background: var(--accent-soft); margin-bottom: 22px; }
+.help-start h3 { margin: 0 0 2px; }
+.help-start p { color: var(--ink); max-width: 60ch; }
+.help-groups { display: grid; gap: 18px; margin-bottom: 26px; }
+.help-group { background: var(--surface); border-radius: var(--radius); padding: 18px 22px 8px; }
+.help-group > h3 { margin: 0 0 10px; font-size: var(--fs-l); }
+.help-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 4px 32px; }
+.help-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start; padding: 10px 0 16px; }
+.help-item h4 { font-size: 1.02em; margin: 6px 0 4px; }
+.help-item p { line-height: 1.5; color: var(--ink); max-width: 62ch; }
+.help-item .small { margin-top: 10px; }
+.help-q-title { margin: 0 0 10px; font-size: var(--fs-l); }
+@media (max-width: 599px) { .help-group { padding: 14px 14px 4px; } .help-start .row { width: 100%; } .help-start .row button { flex: 1 1 auto; } }
+
+/* Practice (v0.14): the real button gets a clear ring; nothing is dimmed, nothing moves. */
+.practice-spot { outline: 4px solid var(--focus) !important; outline-offset: 3px; border-radius: 10px; }
+.practice-hint { margin: -4px 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.practice-card { box-shadow: 0 6px 24px rgba(0,0,0,.22), inset 0 0 0 2px var(--accent); }
+@media (min-width: 600px) and (min-height: 480px) { .practice-card.docked { left: auto !important; right: 24px; width: 400px; bottom: 24px; } }
+@media (max-width: 599px), (max-height: 479px) { .practice-card.docked { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
+
+/* One day (v0.14): the times of day in sentence case, one calm tone (no peach / blue / lavender), Now in the accent. */
+.period-chip { font-size: var(--fs-m); font-weight: 650; letter-spacing: 0; background: var(--surface-2) !important; }
+.period-chip.now { background: var(--accent-soft) !important; }
+/* Phone (v0.14): the message uses the whole width, its words on top and the buttons under them. */
+@media (max-width: 599px) {
+  .toast { left: 12px; right: 12px; transform: none; max-width: none; flex-wrap: wrap; padding: 12px 12px 12px 16px; gap: 8px 10px; }
+  .toast span { flex: 1 1 100%; line-height: 1.4; }
+  .toast button { flex: 1 1 0; }
+}
