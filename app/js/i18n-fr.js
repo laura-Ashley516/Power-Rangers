@@ -1142,5 +1142,6 @@ export const FR = {
   "Practise": "S’exercer",
   "You can practise any time in Help.": "Vous pouvez vous exercer quand vous voulez dans l’Aide.",
   "free": "libre",
+  "Your week goes to the device by itself a few seconds after each change, while the planner is open. Sync now does it at once and collects voice notes.": "Votre semaine part vers l’appareil toute seule quelques secondes après chaque changement, quand le planificateur est ouvert. « Synchroniser » le fait tout de suite et récupère les notes vocales.",
   // v0.14-end
 };

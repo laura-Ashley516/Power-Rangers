@@ -87,7 +87,7 @@ const put = (schedule, day, period, id, extra = {}) => {
 export const defaultSettings = () => ({
   contrast: false, large: false, alerts: true, sms: false, lead: 60, theme: 'sage',
   speechModel: DEFAULT_SPEECH_MODEL, demoDevice: false,
-  connection: 'bluetooth', // 'bluetooth' or 'wifi' (docs/wifi-plan.md)
+  connection: 'wifi', // v0.14: the real device (ESP32-WROOM firmware) has no Bluetooth, only Wi-Fi
   wifi: { broker: '', username: '', password: '', code: '' },
   weekStart: 'Sunday',     // her kitchen calendar starts on Sunday
   startView: 'weekly',     // page to open: 'weekly' (Week) or 'day' (One day, on today)
@@ -306,6 +306,8 @@ export function migrate(raw) {
     appointment: a.appointment ?? ['medical', 'physio'].includes(a.id),
     quiet: a.quiet ?? ['church', 'music'].includes(a.id),
   }));
+  // v0.14 (Dec 2 2026): the device firmware has no Bluetooth (ESP32-WROOM and C5 sketches): Wi-Fi is the only way.
+  if (s.settings && s.settings.connection !== 'wifi') s.settings = { ...s.settings, connection: 'wifi' };
   return s;
 }
 

@@ -75,6 +75,7 @@ function setConnected(on, msg) {
   $('deviceDot').classList.toggle('on', on);
   $('deviceBadge').textContent = on ? t('Connected') : t('Not connected');
   $('deviceBadge').classList.toggle('good', on);
+  $('disconnectBtn').classList.toggle('hidden', !on); // shown only when there is something to disconnect (review Dec 2)
 }
 
 export function connect() {
@@ -230,6 +231,7 @@ function understandNotes() {
 
 export function renderDemoPanel() {
   const body = $('demoDeviceBody');
+  $('demoDevicePanel')?.classList.toggle('hidden', !useDemo()); // a team tool: shown only when the team turned it on
   if (!useDemo()) { body.innerHTML = `<p class="muted">${t('Off. Turn on “Demo device” in Settings to test without hardware.')}</p>`; return; }
   body.innerHTML = `
     <p><strong>On.</strong> Connect and Sync now use the pretend device. It keeps ${FakeTransport.storedCount()} activities and ${FakeTransport.notes.length} voice note${FakeTransport.notes.length === 1 ? '' : 's'} waiting.</p>
@@ -328,11 +330,36 @@ const BACKUP_DELAY_MS = 20000;
 
 const wifiReady = () => ctx.state.settings.connection === 'wifi' && ctx.state.settings.wifi?.broker && normalizeCode(ctx.state.settings.wifi?.code);
 
+// v0.14 (Dec 2 2026): the week itself goes to the device by itself too, not only with "Sync now". The real device
+// (ESP32-WROOM firmware, protocol 1) has no planner copy, so before this nothing was sent automatically.
+const weekSig = () => deviceSignature({ schedule: scheduleFor(0) });
+const weekChanged = () => ctx.state.deviceSync?.sig !== weekSig();
+const copyChanged = (l) => (l ? l.version >= 3 : true) && ctx.state.deviceBackup?.sig !== backupSig(ctx.state);
+
 export function scheduleAutoBackup() {
-  if (isDemo() || !ctx.state.touched || (link?.t.connected && link.version < 3)) return;
-  if (ctx.state.deviceBackup?.sig === backupSig(ctx.state)) return;
+  if (isDemo() || !ctx.state.touched) return;
+  if (!weekChanged() && !copyChanged(link?.t.connected ? link : null)) return;
+  if (!link?.t.connected && !useDemo() && !wifiReady()) return; // Bluetooth: only when she presses Sync
   clearTimeout(backupTimer);
   backupTimer = setTimeout(runAutoBackup, BACKUP_DELAY_MS);
+}
+
+// Send this week if it changed since the device last got it. Never sends an empty planner over a device that
+// still holds activities (the same rule as Sync now, which asks first). Returns true when the week was sent.
+let lastWeekTry = 0;
+async function sendWeekIfChanged(l, info) {
+  if (!weekChanged()) return false;
+  if (Date.now() - lastWeekTry < 60000 && lastWeekTry) return false; // a refused send is tried again a minute later, not every 10 s
+  lastWeekTry = Date.now();
+  if (isScheduleEmpty(scheduleFor(0)) && (info?.scheduleCount || 0) > 0) return false;
+  const lines = scheduleToLines(scheduleFor(0), { times: (l.version || 0) >= 2 }).slice(0, MAX_DEVICE_ACTIVITIES);
+  await l.sendSchedule(lines);
+  const quiet = quietLines(scheduleFor(0), ctx.state.library);
+  if (quiet.length) await l.sendQuiet(quiet).catch(() => false);
+  lastWeekTry = 0;
+  commit({ ...ctx.state, deviceSync: { at: Date.now(), sig: weekSig() } });
+  debugLog('[AUTO] Week sent to the device:', lines.length, 'activities');
+  return true;
 }
 
 async function quietLink() {
@@ -344,6 +371,9 @@ async function quietLink() {
     if (useWifi() && transport.deviceOnline === false) { transport.disconnect(); return null; }
     const l = new DeviceLink(transport);
     l.info = await l.hello();
+    // The device keeps its time-zone offset only until it restarts: set the clock on every new link (v0.14), so it
+    // never shows the wrong day after a power cut. TIME is a command every firmware version understands.
+    await l.setTime().catch((e) => console.warn('Device clock not set this time:', e.message));
     link = l;
     transport.onDisconnect = () => { if (link === l) link = null; };
     return l;
@@ -358,11 +388,16 @@ export async function runAutoBackup() {
   return withDevice(async () => {
     try {
       const l = await quietLink();
-      if (!l || l.version < 3) return false;
-      const sig = backupSig(ctx.state);
-      if (ctx.state.deviceBackup?.sig === sig) return true;
-      await l.sendState(await packState(ctx.state));
-      ctx.state.deviceBackup = { at: Date.now(), sig };
+      if (!l || !l.version) return false;
+      const info = await l.hello(); // fresh counts (is the device's week empty?)
+      await sendWeekIfChanged(l, info);
+      if (l.version >= 3) {
+        const sig = backupSig(ctx.state);
+        if (ctx.state.deviceBackup?.sig !== sig) {
+          await l.sendState(await packState(ctx.state));
+          ctx.state.deviceBackup = { at: Date.now(), sig };
+        }
+      }
       renderBackupLine();
       return true;
     } catch (error) {
@@ -431,6 +466,8 @@ export function startNotePickup() {
           const l = await quietLink();
           if (!l || l.version < 1) return;
           const info = await l.hello();
+          // A new week (Sunday morning) or a change made while the device was off reaches it here too.
+          if (ctx.state.touched && weekChanged() && Date.now() - (ctx.state.updatedAt || 0) > BACKUP_DELAY_MS) await sendWeekIfChanged(l, info).catch((e) => console.warn('Week not sent this time:', e.message));
           if (!info.notesCount) return;
           const wakeLock = await keepAwake();
           // The week shows "Getting your voice note from the device… 40 %" while it is copied.

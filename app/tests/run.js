@@ -660,5 +660,17 @@ console.log('\nv0.14: fixes from the Dec 2 review');
   check('an update keeps the speech model (only old app copies are removed)', /k\.startsWith\('pwr-app-'\) && k !== CACHE/.test(sw) && sw.includes("'./js/practice.js'"));
 }
 
+console.log('\nv0.14.1: the real device (ESP32-WROOM, Dec 2 2026)');
+{
+  check('the device is reached over Wi-Fi only (the firmware has no Bluetooth)', fresh().settings.connection === 'wifi' && migrate({ ...exampleWeek(), settings: { ...exampleWeek().settings, connection: 'bluetooth' } }).settings.connection === 'wifi');
+  const fs = await import('node:fs');
+  const ui = fs.readFileSync(new URL('../js/ui-device.js', import.meta.url), 'utf8');
+  check('the week goes to the device by itself after a change (any firmware version)', /await sendWeekIfChanged\(l, info\);/.test(ui) && !/l\.version < 3\) return false/.test(ui));
+  check('an empty planner never overwrites a device that has activities', /isScheduleEmpty\(scheduleFor\(0\)\) && \(info\?\.scheduleCount \|\| 0\) > 0\) return false/.test(ui));
+  check('the device clock is set on every new link', /l\.info = await l\.hello\(\);\s*\n\s*\/\/[^\n]*\n[^\n]*\n\s*await l\.setTime\(\)/.test(ui));
+  const lines = scheduleToLines(exampleWeek().schedule);
+  check('schedule lines have the 4 fields the WROOM firmware reads', lines.length > 0 && lines.every((l) => l.split('|').length === 4));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
