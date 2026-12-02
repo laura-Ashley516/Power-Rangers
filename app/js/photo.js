@@ -77,7 +77,7 @@ async function prepare(file) {
 export function openPhoto() {
   const modal = showPanelModal(t('Add from a photo'), `
     <p>${t('Take a picture of a paper schedule, an appointment card or a note. The planner reads it and shows what it found. Nothing is added until you choose.')}</p>
-    <div class="row" style="margin:12px 0"><label class="file-button primary-file"><input id="photoInput" type="file" accept="image/*"><span>📷 ${t('Take or choose a photo')}</span></label></div>
+    <div class="row" style="margin:12px 0"><label class="file-button primary-file"><input id="photoInput" type="file" accept="image/*"><span><svg class="i" aria-hidden="true"><use href="#i-photo"/></svg> ${t('Take or choose a photo')}</span></label></div>
     <img id="photoPreview" class="photo-preview hidden" alt="">
     <div id="photoStatus" class="notice" role="status" aria-live="polite">${t('The photo stays on this iPad.')}</div>
     <details id="photoTextBox"><summary>${t('The text that was read (you can fix it, or paste text)')}</summary>

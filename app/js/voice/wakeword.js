@@ -2,8 +2,8 @@
 //
 // - Off until she turns it on (Settings → Voice understanding → "Listen for Hey Cal").
 // - Runs on this iPad only (wakeword-core.js, openWakeWord models in app/models/wake): nothing is sent online.
-// - Listens only while the planner is open and on screen: iPadOS pauses the microphone otherwise. A switch at
-//   the top ("Hey Cal" on / off) is always there, so anyone can turn it on or off in one tap.
+// - Listens only while the planner is open and on screen: iPadOS pauses the microphone otherwise. While it is on,
+//   a switch at the top turns it off in one tap (Settings → Voice turns it on).
 // - One microphone, shared with the voice-note recorder and kept while the planner is open (mic.js), so the iPad
 //   asks "Allow microphone?" once per opening at most (client feedback, Nov 30 2026).
 // - Paused while the voice-note window is open, so her note itself never re-triggers it.
@@ -86,13 +86,20 @@ async function feed(samples16k) {
   } finally { busy = false; }
 }
 
-async function startAudio() {
-  // Sound first, microphone second: before her first tap the iPad holds all sound, and asking for the microphone
-  // then would only lead to a second question after the tap (bug found Nov 30 2026).
+// iPad rule: sound may only start inside a tap ("click" or "touchend", NOT "pointerdown"), and before anything is
+// awaited. So the sound context is made first, at once, and the slow parts (models, microphone) come after.
+// Bug found Dec 1 2026: the context was made after loading the models, and from "pointerdown": on an iPad the
+// switch stayed on "Tap to start listening" for ever and never listened.
+function openSound() {
   const AC = window.AudioContext || window.webkitAudioContext;
   const ac = new AC();
-  try { await ac.resume(); } catch (e) { /* checked just below */ }
-  if (ac.state !== 'running') { // iPad without a tap yet: sound is held, so nothing would be heard
+  const resumed = ac.resume().catch(() => {});
+  return { ac, resumed };
+}
+
+async function startAudio({ ac, resumed }) {
+  await resumed;
+  if (ac.state !== 'running') { // iPad without a tap: sound is held, so nothing would be heard
     ac.close?.();
     throw Object.assign(new Error('needs a tap'), { name: 'NeedsTap' });
   }
@@ -108,28 +115,37 @@ async function startAudio() {
 
 let starting = null;
 export function startListening() {
-  starting = starting || startListening_().finally(() => { starting = null; });
+  starting = starting || startListening_().finally(() => { starting = null; renderIndicator(); });
   return starting;
 }
 async function startListening_() {
   if (audio) { paused = false; renderIndicator(); return true; }
   if (!navigator.mediaDevices?.getUserMedia) { toast(t('This browser cannot listen for the wake word.')); return false; }
+  const sound = openSound(); // first, while the tap still counts
   try {
     renderIndicator(t('Getting ready…'));
     await loadDetector();
-    await startAudio();
-    paused = false;
+    await startAudio(sound);
+    // Turned off while it was getting ready: stop again at once.
+    if (!ctx.state.settings.wakeWord) { stopListening(); return false; }
+    paused = !!$('modalRoot')?.innerHTML.trim(); // a window is open (e.g. the voice note): wait until it closes
     needsTap = false;
     blocked = false;
     renderIndicator();
     return true;
   } catch (e) {
+    if (!audio && sound.ac.state !== 'closed') sound.ac.close?.().catch?.(() => {});
     stopListening();
-    // iPad: sound can only start after a tap; the label then says "Tap to listen".
+    // iPad: sound can only start after a tap; the label then says "Tap to start listening".
     needsTap = e?.name === 'NeedsTap' && ctx.state.settings.wakeWord;
     blocked = e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
     if (blocked) toast(t('The microphone is blocked for the planner. Help shows how to allow it (Safari: “aA” → Website Settings → Microphone → Allow).'), 9000);
-    else if (!needsTap) toast(t('Listening for the wake word could not start: {error}', { error: e.message || e.name }));
+    else if (!needsTap && ctx.state.settings.wakeWord) {
+      // Anything else (no internet the first time, an old iPad…): the switch goes back to off, so it never says
+      // "on" while nothing listens.
+      commit({ ...ctx.state, settings: { ...ctx.state.settings, wakeWord: false } });
+      toast(t('Listening could not start, so it is off. Try again later with internet on.'), 8000);
+    }
     renderIndicator();
     return false;
   }
@@ -143,6 +159,7 @@ export function stopListening() {
   }
   audio = null;
   needsResume = false;
+  if (!ctx.state?.settings.wakeWord) needsTap = false;
   buffer = new Float32Array(0);
   renderIndicator();
 }
@@ -161,8 +178,10 @@ function renderIndicator(text) {
   const el = $('wakeIndicator');
   if (!el) return;
   const can = !!navigator.mediaDevices?.getUserMedia;
-  el.classList.toggle('hidden', !can);
   const on = !!ctx.state?.settings.wakeWord;
+  // Only shown while listening is turned on (Settings → Voice), so she can turn it off in one tap. When it is off,
+  // nothing sits at the top (calm-ux review Dec 1: an ear saying "Off" made no sense to new users).
+  el.classList.toggle('hidden', !can || !on);
   el.setAttribute('aria-checked', on);
   const w = { word: wakeWordLabel() };
   // Until "Hey Cal" is trained, the switch says plain words: it never shows the test word, which is not the word
@@ -202,17 +221,27 @@ export function initWakeWord(whenHeard) {
     renderIndicator();
   });
   // iPad: sound may only start after a tap. The first tap anywhere starts (or resumes) listening if it is on.
-  document.addEventListener('pointerdown', () => {
+  // "click" and "touchend" count as a tap for the iPad; "pointerdown" does not.
+  const unlock = (e) => {
+    if (e.target?.closest?.('#wakeIndicator, #wakeToggle')) return; // the switches handle their own tap
     if (needsTap) { needsTap = false; tryStart(); }
     if (needsResume && audio) { audio.ctx.resume().then(() => { needsResume = audio?.ctx.state !== 'running'; renderIndicator(); }).catch(() => {}); }
-  }, { capture: true });
-  // The switch: off → on; on and listening → off; on but waiting for a tap → this tap starts it;
-  // microphone blocked → off, and the help page explains how to allow it.
+  };
+  ['touchend', 'click', 'keydown'].forEach((type) => document.addEventListener(type, unlock, { capture: true }));
+  // The switch at the top is a real switch: a tap always turns it off when it is on (Dec 1 2026: on the iPad it
+  // could not be turned off while it was waiting or getting ready). Only when it is waiting for a tap
+  // ("Tap to start listening") does this tap start it instead.
   $('wakeIndicator')?.addEventListener('click', () => {
-    if (!ctx.state.settings.wakeWord) return setWakeWord(true);
-    if (blocked && !audio) { setWakeWord(false); blocked = false; document.dispatchEvent(new CustomEvent('pwr:help', { detail: 'micHelp' })); return; } // off, and Help shows how to allow it
-    if (audio && !starting && !needsResume) return setWakeWord(false);
-    tryStart();
+    const s = ctx.state.settings;
+    if (!s.wakeWord) return setWakeWord(true);
+    if ((needsTap || needsResume) && !blocked) {
+      needsTap = false;
+      if (needsResume && audio) { audio.ctx.resume().then(() => { needsResume = audio?.ctx.state !== 'running'; renderIndicator(); }).catch(() => {}); return; }
+      tryStart();
+      return;
+    }
+    if (blocked && !audio) { setWakeWord(false); blocked = false; document.dispatchEvent(new CustomEvent('pwr:help', { detail: 'micHelp' })); return; }
+    setWakeWord(false);
   });
   // Any open window (voice note, a form…) pauses listening: her note never re-triggers it, and a window
   // never opens on top of another. Listening comes back when the window closes.

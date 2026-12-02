@@ -148,7 +148,7 @@ export function applyChange(state, change) {
     const { day, period } = change;
     if (!DAYS.includes(day) || !PERIODS.includes(period)) return fail(state, t('I need a day and a time of day.'));
     if (change.libraryItem && !next.library.some((a) => a.id === change.libraryItem.id)) next.library.push({ ...change.libraryItem });
-    const item = { duration: 30, fixed: false, reminder: true, energy: 'green', ...change.item, id: change.item.id || uid() };
+    const item = { duration: 30, fixed: false, reminder: false, energy: 'green', ...change.item, id: change.item.id || uid() };
     // A copy of a weekly activity stays weekly (e.g. undoing "remove for this week"); anything else starts as one-time.
     if (!isWeekly(next, item)) { item.fixed = false; delete item.seriesId; }
     s[day][period].push(item);
@@ -263,7 +263,7 @@ export function applyChange(state, change) {
   }
 
   if (change.type === 'addLeftover') {
-    const item = { duration: 30, fixed: false, reminder: true, energy: 'green', ...change.item, id: change.item.id || uid() };
+    const item = { duration: 30, fixed: false, reminder: false, energy: 'green', ...change.item, id: change.item.id || uid() };
     next.leftovers = [...(next.leftovers || []), item];
     return done(next, t('{name} added to “Later this week”.', { name: item.name }), [], { type: 'dropLeftover', id: item.id }, item.id);
   }
@@ -430,12 +430,11 @@ export function remindersFor(schedule, day, library, lead = 60) {
 }
 
 
-// iPad reminders on? Her choice if she made one (true / false); otherwise automatic: on until a reminder device
-// has been synced, then off, because the device reminds her itself (team decision, Nov 2026: never two at once).
+// Reminders in the planner on? On, unless she turned them off (Settings → Reminders). Dec 1 2026: the device no
+// longer reminds (its vibration motor is dropped), so a synced device does not turn them off any more. Which
+// activities remind is her choice on each one ("Remind me").
 export function remindersOnIpad(state) {
-  const choice = state.settings.appReminders;
-  if (choice === true || choice === false) return choice;
-  return !state.deviceSync?.at;
+  return state.settings.appReminders !== false;
 }
 
 // "Next: Physiotherapy at 3 pm" at the top (round 3, idea F): the next activity today that has not started yet.
@@ -450,4 +449,13 @@ export function nextToday(daySchedule, now = new Date()) {
     });
   });
   return best;
+}
+
+// "Start from last week?" (round 4): a coming week she has not touched (only every-week activities) and a last week
+// with one-time activities to bring over.
+const names = (sch) => JSON.stringify(DAYS.map((d) => PERIODS.map((p) => (sch?.[d]?.[p] || []).map((a) => a.name).sort())));
+export function copyOfferFor(state, prev, key, offset) {
+  if (offset < 1 || state.settings.copyOfferNo?.[key]) return false;
+  if (names(state.schedule) !== names(weekFromSeries(state.series))) return false; // she already changed this week
+  return DAYS.some((d) => PERIODS.some((p) => (prev?.[d]?.[p] || []).some((a) => !a.seriesId)));
 }

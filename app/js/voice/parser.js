@@ -349,7 +349,7 @@ function parseOne(tokens, ctx, now, newId) {
     const item = { ...match, fixed: false, id: newId(), activityId: match.id, energy: energy || match.energy, ...(time ? { time } : {}) };
     return { ok: true, change: { type: 'add', day, period, item, everyWeek: everyWeek || undefined }, summary: t('Add {name} to {where}', { name: match.name, where: where(day, period) }) + (time ? ` (${time})` : '') + ew + note };
   }
-  const libraryItem = { id: newId(), name: cap(phrase), energy: energy || 'green', duration: 30, fixed: false, reminder: true };
+  const libraryItem = { id: newId(), name: cap(phrase), energy: energy || 'green', duration: 30, fixed: false, reminder: false }; // no reminder until she ticks "Remind me" (Dec 1 2026)
   const item = { ...libraryItem, id: newId(), activityId: libraryItem.id, ...(time ? { time } : {}) };
   const energyNote = energy ? '' : ' ' + t('(energy not said; set to Easy, you can change it)');
   return { ok: true, change: { type: 'add', day, period, item, libraryItem, everyWeek: everyWeek || undefined }, summary: t('Add {name} (new) to {where}', { name: libraryItem.name, where: where(day, period) }) + (time ? ` (${time})` : '') + ew + note + energyNote };

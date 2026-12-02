@@ -49,10 +49,12 @@ function timeText(a) {
 function card(a, day, period, i) {
   const e = ENERGY[a.energy] ? a.energy : 'green';
   const when = timeText(a);
-  const label = [a.name, when, energyLabel(e), a.fixed ? t('every week') : ''].filter(Boolean).join(', ');
+  // "Steps to remember" under the name, when she turned them on (Settings); short, in one line.
+  const steps = ctx.state.settings.showSteps !== false && a.steps?.length ? a.steps : [];
+  const label = [a.name, when, energyLabel(e), a.fixed ? t('every week') : '', steps.length ? `${t('Steps to remember')}: ${steps.join(', ')}` : ''].filter(Boolean).join(', ');
   return `<div class="activity-card day-card ${e}" tabindex="0" role="button" draggable="true" aria-label="${esc(label)}" data-card-type="scheduled" data-id="${esc(a.id)}" data-day="${day}" data-period="${period}" data-index="${i}">
     <span class="day-icon e-${e}" aria-hidden="true">${iconFor(a)}</span>
-    <span class="day-text"><span class="day-name-line">${esc(a.name)}</span>${when ? `<span class="day-when">${esc(when)}</span>` : ''}</span>
+    <span class="day-text"><span class="day-name-line">${esc(a.name)}</span>${when ? `<span class="day-when">${esc(when)}</span>` : ''}${steps.length ? `<span class="day-steps"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${steps.map(esc).join(' · ')}</span>` : ''}</span>
     <span class="day-shape e-word-${e}">${shape(e)}<span class="day-energy">${esc(energyLabel(e))}</span></span></div>`;
 }
 
@@ -87,7 +89,7 @@ export function renderDaily() {
     const letter = tDay(d).slice(0, 1);
     return `<button type="button" class="strip-day${d === day ? ' chosen' : ''}${dateKey(dt) === todayKey ? ' is-today' : ''}" data-open-day="${d}" aria-pressed="${d === day}" aria-label="${esc(tDay(d) + ' ' + fmtDate(dt, { month: 'long', day: 'numeric' }))}"><span class="strip-letter">${esc(letter)}</span><span class="strip-num">${dt.getDate()}</span></button>`;
   }).join('');
-  $('dayBudget').innerHTML = budgetHtml(check, { word: true });
+  $('dayBudget').innerHTML = budgetHtml(check, { word: true, day }); // tap for help with this day (round 4)
 
   let html = '';
   if (check.restNeeded) html += `<div class="tip"><p>${t('After {name}, your rule is 30 minutes of rest.', { name: esc(check.redName) })}</p><button type="button" data-add-rest="${day}">${t('Add a rest')}</button></div>`;

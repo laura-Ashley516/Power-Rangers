@@ -2,7 +2,7 @@
 // Checks the energy rules, the parser against tests/sentences.js, and the device backup lines.
 
 import { DAYS, PERIODS } from '../js/config.js';
-import { fresh, sampleWeek, scheduleToLines, linesToSchedule, emptySchedule, migrate, isAppointment, isQuiet, quietLines, load, save, safetyCopies, keepSafetyCopy, readSafetyCopy } from '../js/store.js';
+import { fresh, exampleWeek, starterLibrary, sampleWeek, scheduleToLines, linesToSchedule, emptySchedule, migrate, isAppointment, isQuiet, quietLines, load, save, safetyCopies, keepSafetyCopy, readSafetyCopy } from '../js/store.js';
 import { APP_VERSION } from '../js/config.js';
 import { checkDay, applyChange, findItem, suggestBalance, splitChanges, daySignature, openWeek, weekFromSeries } from '../js/rules.js';
 import { parse } from '../js/voice/parser.js';
@@ -15,6 +15,7 @@ import { setLang } from '../js/i18n.js';
 setLang('en'); // the checks read the English messages
 
 let pass = 0, fail = 0;
+const countAll = (sch) => DAYS.reduce((n, d) => n + PERIODS.reduce((m, p) => m + (sch[d]?.[p]?.length || 0), 0), 0);
 const check = (name, ok, detail = '') => {
   if (ok) pass++; else { fail++; console.log(`  ✗ ${name}${detail ? ' — ' + detail : ''}`); }
 };
@@ -118,9 +119,9 @@ store['pwr-planner'] = JSON.stringify(oldSave);
 const loadedSave = load();
 check('an update keeps a safety copy of the save exactly as it was', safetyCopies().length === 1 && /before an update/.test(safetyCopies()[0].reason) && safetyCopies()[0].data === JSON.stringify(oldSave));
 check('the save opens normally after the update', loadedSave.version === 5 && loadedSave.appVersion === APP_VERSION && !!findItem(loadedSave.schedule, 's1'));
-check('a new planner opens on Week by default', fresh().settings.startView === 'weekly');
+check('a new planner opens on Week by default', exampleWeek().settings.startView === 'weekly');
 check('a planner saved before v0.10 counts as hers (copied to the device, never replaced from it)', loadedSave.touched === true);
-check('a brand-new example planner stays untouched, even once saved', fresh().touched === false && migrate(JSON.parse(JSON.stringify(fresh()))).touched === false);
+check('a brand-new example planner stays untouched, even once saved', exampleWeek().touched === false && migrate(JSON.parse(JSON.stringify(exampleWeek()))).touched === false);
 check('an older saved planner opens on Week by default', loadedSave.settings.startView === 'weekly');
 save({ ...loadedSave, settings: { ...loadedSave.settings, startView: 'day' } });
 check('the One day opening preference is saved and reloaded', load().settings.startView === 'day');
@@ -164,7 +165,7 @@ check('adding a yellow next to a red warns', r.ok && r.warnings.length > 0);
 
 // ---------- v0.6: the client's example week, rest, later-this-week, lighter week, split ----------
 console.log('Client week and planning help');
-const cw = fresh();
+const cw = exampleWeek();
 const allDays = Object.keys(cw.schedule);
 check('example week: every day within her rules', allDays.every((d) => !checkDay(cw.schedule, d).over));
 check('example week: at most 3 activities a day (target spec)', allDays.every((d) => checkDay(cw.schedule, d).count <= 3));
@@ -230,7 +231,7 @@ check('split: all on the same day', splitChanges({ id: 'm', name: 'Meal' }, [{ n
 
 // ---------- Appointment card and quiet times (v0.8) ----------
 console.log('Appointment card and quiet times');
-const fw = fresh();
+const fw = exampleWeek();
 const med = findItem(fw.schedule, fw.schedule.Thursday.Afternoon[0].id).item;
 check('medical appointment and physio have an appointment card', isAppointment(med, fw.library) && isAppointment(fw.schedule.Friday.Morning[0], fw.library));
 check('church and music lesson are quiet times', isQuiet(fw.schedule.Sunday.Morning[0], fw.library) && isQuiet(fw.schedule.Tuesday.Evening[0], fw.library));
@@ -248,8 +249,8 @@ check('older saves get the appointment and quiet flags', mig.library.find((a) =>
 
 // ---------- No tracking (client: help her schedule, do not track her) ----------
 console.log('No tracking');
-check('a new planner keeps no energy check-ins and no done marks', !('checkins' in fresh()) && !('loads' in fresh()) && !('done' in fresh()));
-const tracked = { ...fresh(), checkins: { '2026-10-30': 'tired' }, loads: { '2026-10-30': 5 }, done: { '2026-10-30': { x: true } } };
+check('a new planner keeps no energy check-ins and no done marks', !('checkins' in exampleWeek()) && !('loads' in exampleWeek()) && !('done' in exampleWeek()));
+const tracked = { ...exampleWeek(), checkins: { '2026-10-30': 'tired' }, loads: { '2026-10-30': 5 }, done: { '2026-10-30': { x: true } } };
 const cleaned = migrate(JSON.parse(JSON.stringify(tracked)));
 check('check-ins and done marks saved by older versions are deleted', !('checkins' in cleaned) && !('loads' in cleaned) && !('done' in cleaned));
 
@@ -265,7 +266,7 @@ check('the box is always visible (not hidden)', !!box && !/class="[^"]*\bhidden\
 check('the week screen opens first', /<section id="weeklyView" class="view"/.test(html) && !html.includes('id="todayView"'));
 check('One day is a layout of the main schedule screen, chosen at the top (no Today screen)', html.includes('data-layout="day"') && html.indexOf('id="dayPanel"') > html.indexOf('id="weekGrid"') && html.indexOf('id="dayPanel"') < html.indexOf('id="activitiesView"'));
 check('Settings offers Week and One day as opening pages', /<select id="startViewSelect"><option value="weekly">Whole week<\/option><option value="day">One day<\/option><\/select>/.test(html));
-check('startup opens the saved page', mainJs.includes("ctx.state.settings.layout = ctx.state.settings.startView === 'day' ? 'day' : 'week';"));
+check('startup opens the saved page (a phone always opens on the week list)', mainJs.includes("ctx.state.settings.layout = ctx.state.settings.startView === 'day' && !phoneQuery?.matches ? 'day' : 'week';"));
 check('drag code is present (mouse, finger, pen)', mainJs.includes("addEventListener('pointerdown'") && mainJs.includes('function dropOn') && mainJs.includes('startDrag'));
 check('tap-then-tap alternative is present', mainJs.includes('placeInto(ctx.placing.kind') && weekJs.includes('export function startPlacing'));
 const libJs = readFileSync(new URL('../js/ui-library.js', import.meta.url), 'utf8');
@@ -314,7 +315,7 @@ function runSentences(list, week) {
 const sentencesOk = runSentences(SENTENCES, st);
 const rate = Math.round((100 * sentencesOk) / SENTENCES.length);
 console.log(`  ${sentencesOk}/${SENTENCES.length} sentences understood correctly (${rate} %, target ≥ 90 %)`);
-const clientOk = runSentences(CLIENT_SENTENCES, fresh());
+const clientOk = runSentences(CLIENT_SENTENCES, exampleWeek());
 console.log(`  ${clientOk}/${CLIENT_SENTENCES.length} sentences about the client's own activities (${Math.round((100 * clientOk) / CLIENT_SENTENCES.length)} %)`);
 
 // ---------- Device backup lines ----------
@@ -357,7 +358,7 @@ console.log('Photo, reminders, French');
   const { remindersFor } = await import('../js/rules.js');
   const { iconFor, iconId } = await import('../js/icons.js');
   const { t, setLang: lang } = await import('../js/i18n.js');
-  const wk = fresh();
+  const wk = exampleWeek();
   const photo = parsePhotoText('MONDAY\n10:30 Physio\nAfternoon: haircut\nMardi soir cours de musique\nJeudi 14h dentiste\nAdd vacuum on Friday morning', { library: wk.library, schedule: wk.schedule, now: NOW });
   const adds = photo.filter((r) => r.ok && r.change.type === 'add').map((r) => [r.change.day, r.change.period, r.change.item.name, r.change.item.time || ''].join(' '));
   check('photo: a day header applies to the next lines, with the clock time', adds.includes('Monday Morning Physiotherapy 10:30'));
@@ -386,9 +387,9 @@ console.log('Photo, reminders, French');
   check('reminders: rest and "no reminder" activities are left out', !rem.some((r) => r.items.some((a) => a.id === 'c' || a.id === 'd')));
   const { remindersOnIpad } = await import('../js/rules.js');
   const plan = (appReminders, synced) => ({ settings: { appReminders }, deviceSync: synced ? { at: 1 } : undefined });
-  check('iPad reminders: automatic = on before any device sync, off after (never two at once)', remindersOnIpad(plan(null, false)) === true && remindersOnIpad(plan(null, true)) === false);
+  check('reminders in the planner: on unless she turned them off, even with a synced device (Dec 1 2026)', remindersOnIpad(plan(null, false)) === true && remindersOnIpad(plan(null, true)) === true && remindersOnIpad(plan(false, true)) === false);
   check('iPad reminders: her own choice always wins', remindersOnIpad(plan(true, true)) === true && remindersOnIpad(plan(false, false)) === false);
-  check('iPad reminders: the old default "on" becomes automatic, a new planner starts automatic', migrate({ ...fresh(), settings: { ...fresh().settings, appReminders: true, remindersAuto: undefined } }).settings.appReminders === null && fresh().settings.appReminders === null);
+  check('iPad reminders: the old default "on" becomes automatic, a new planner starts automatic', migrate({ ...exampleWeek(), settings: { ...exampleWeek().settings, appReminders: true, remindersAuto: undefined } }).settings.appReminders === null && exampleWeek().settings.appReminders === null);
 
   // Pictures and French texts
   check('pictures: chosen from the name, whole words only', iconId({ name: 'Change bed and towels' }) === 'bed' && iconId({ name: 'Hang laundry' }) === 'laundry' && iconId({ name: 'Rendez-vous médical' }) === 'medical' && iconId({ name: 'Lunch with a friend' }) === 'coffee');
@@ -419,7 +420,7 @@ console.log('Planner copy on the device, encryption');
 {
   const { packState, unpackState, backupSig } = await import('../js/store.js');
   const { e2eKey, seal, open, topicId } = await import('../js/device-wifi.js');
-  const st0 = fresh();
+  const st0 = exampleWeek();
   st0.schedule.Monday.Morning.push({ id: 'zz', name: 'Unique test activity', energy: 'red', time: '10:30' });
   const packed = await packState(st0);
   check('the planner packs small (gzip)', packed.length < JSON.stringify(st0).length / 3, `${packed.length} bytes`);
@@ -491,7 +492,7 @@ FakeTransport.payload = 180;
 console.log('\nSecrets stay on this iPad');
 {
   const { packState, unpackState, withoutSecrets } = await import('../js/store.js');
-  const here = fresh();
+  const here = exampleWeek();
   here.settings.wifi = { broker: 'relay.example.test', username: 'pwr-app', password: 'test-only-secret', code: 'ABCD-EFGH-JKLM' };
   save(here);
   const copy = await packState(here);
@@ -535,12 +536,9 @@ console.log('\nRound 3: what comes next, the More sheet, the screen sizes (0.11.
   const pages = [...html.matchAll(/class="navbtn[^"]*" data-view="(\w+)"/g)].map((m) => m[1]);
   check('the same 5 pages in the same order, Help apart', pages.join() === 'weekly,activities,voice,device,settings,guide');
   check('Undo is always on the page (grey when there is nothing to undo)', /id="undoBtn"[^>]*disabled/.test(html));
-  check('no Print, Français, photo or Suggestions buttons left in the top bar', !/id="(printBtn|langBtn|photoBtn|suggestBtn)"/.test(html));
+  check('no Français, photo or Suggestions buttons left in the top bar; Print sits with Undo (round 4)', !/id="(langBtn|photoBtn|suggestBtn)"/.test(html) && /<div class="week-tools"><button id="undoBtn"[\s\S]*?id="printBtn"/.test(html));
   const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
   check('narrow rail under 900 pt, dock under 600 pt or 480 pt high', css.includes('@media (max-width: 899px)') && css.includes('@media (max-width: 599px), (max-height: 479px)'));
-  const src = readFileSync(new URL('../js/ui-week.js', import.meta.url), 'utf8');
-  const groups = src.slice(src.indexOf('export function moreTiles'), src.indexOf('export function openWeekMenu')).split('group:').slice(1).map((g) => (g.match(/\['\w+', 'i-/g) || []).length);
-  check('“More things to do”: two groups of 5 or fewer', groups.length === 2 && groups.every((n) => n > 0 && n <= 5));
 }
 
 console.log('\nCritique fixes (0.11.1)');
@@ -551,8 +549,8 @@ console.log('\nCritique fixes (0.11.1)');
   const wake = readFileSync(new URL('../js/voice/wakeword.js', import.meta.url), 'utf8');
   check('the same page names on every screen (no short names)', !/nav-short|nav-long/.test(html + css) && html.includes('>My activities<') && html.includes('>Voice notes<'));
   check('narrow rail up to 1279 pt, so the week keeps its width on the iPad', css.includes('the slim rail, icon with its word') && css.includes('container: week / inline-size'));
-  check('“Read” is a drawn icon and a word, not an emoji', !week.includes('🗣️') && week.includes("t('Read')"));
-  check('More: two groups, 4 for the week and 2 for me (Make it mine and language live in Settings)', (week.slice(week.indexOf('export function moreTiles'), week.indexOf('export function openWeekMenu')).match(/\['\w+', 'i-/g) || []).length === 6);
+  check('“Read” is a quiet drawn icon with a spoken name, not an emoji (calm-ux, Dec 1 2026)', !week.includes('🗣️') && week.includes("t('Read {day} aloud'") && week.includes('#i-speak'));
+  check('“Find” takes the place of “More”', html.includes('<use href="#i-search"/></svg><span>Find</span>') && !week.includes('export function openWeekMenu'));
   check('Copy this week asks in the planner and can be undone', !week.slice(week.indexOf('export function repeatLastWeek')).split('export function')[1].includes('confirm(') && week.includes("type: 'snapshot'"));
   check('the switch never shows the test word', wake.includes("plain ? t('Listening: off')"));
 }
@@ -570,6 +568,66 @@ console.log('\nCritique 2 fixes (0.11.2)');
   check('team-only options sit in a closed "For the team" section', /<details class="panel team-panel">[\s\S]*id="gpuToggle"[\s\S]*id="demoToggle"[\s\S]*id="demoModeToggle"[\s\S]*id="resetBtn"[\s\S]*<\/details>/.test(html));
   check('Make it mine is in one place (Settings)', !html.includes('helpSetupBtn'));
   check('nothing next after the evening', nextToday({ Evening: [{ name: 'X', energy: 'green' }] }, new Date(2026, 10, 30, 22, 30)) === null);
+}
+
+console.log('\nRound 4: features where she needs them, and Find (0.12.0)');
+{
+  const { findMatches, near, norm } = await import('../js/find-match.js');
+  const T = [
+    { id: 'lighter', words: ['busy', 'tired', 'too much', 'lighter', 'fatiguee'] },
+    { id: 'print', words: ['print', 'paper', 'imprimer'] },
+    { id: 'photo', words: ['photo', 'picture', 'card'] },
+    { id: 'weekly', words: ['every week', 'weekly', 'repeat'] },
+    { id: 'copy', words: ['copy', 'next week'] },
+    { id: 'text', words: ['bigger', 'text size'] },
+  ];
+  const A = [{ name: 'Physiotherapy', words: ['physio'] }, { name: 'Medical appointment', words: ['doctor'] }];
+  const top = (q) => { const h = findMatches(q, T, A)[0]; return h ? (h.kind === 'tool' ? h.item.id : h.item.name) : null; };
+  check('Find: her own words find the tool ("my week is too busy" → lighter)', top('my week is too busy') === 'lighter');
+  check('Find: "paper" → Print, "imprimer" → Print', top('paper') === 'print' && top('imprimer') === 'print');
+  check('Find: accents and capitals do not matter ("Fatiguée")', top('Fatiguée') === 'lighter' && norm('Fatiguée') === 'fatiguee');
+  check('Find: one typo is fine ("phisio", "prnt")', top('phisio') === 'Physiotherapy' && top('prnt') === 'print' && near('prnt', 'print'));
+  check('Find: her activities are found by name ("doctor" → Medical appointment)', top('doctor') === 'Medical appointment');
+  check('Find: no match gives nothing (the window then shows the suggestions)', findMatches('blue elephant', T, A).length === 0);
+  check('Find: never more than 3 answers', findMatches('week', T, A).length <= 3);
+  check('Find: a clear answer comes alone ("my week is too busy" gives only lighter)', findMatches('my week is too busy', T, A).map((h) => h.item.id).join() === 'lighter');
+  check('Find: "bigger text" does not also pull in "next week"', findMatches('bigger text', T, A).every((h) => h.item.id !== 'copy'));
+  const { copyOfferFor } = await import('../js/rules.js');
+  if (copyOfferFor) {
+    const series = { s1: { item: { name: 'Church', energy: 'yellow' }, day: 'Sunday', period: 'Morning' } };
+    const { weekFromSeries } = await import('../js/rules.js');
+    const only = weekFromSeries(series);
+    const prev = weekFromSeries(series); prev.Monday.Morning.push({ id: 'x', name: 'Lunch with a friend', energy: 'yellow' });
+    const st = (sch, no) => ({ schedule: sch, series, settings: { copyOfferNo: no || {} } });
+    check('Start from last week: offered in a coming week with only every-week activities', copyOfferFor(st(only), prev, 'k', 1) === true);
+    check('Start from last week: not on this week, not after "No thanks", not once she changed the week', !copyOfferFor(st(only), prev, 'k', 0) && !copyOfferFor(st(only, { k: true }), prev, 'k', 1) && !copyOfferFor(st(prev), prev, 'k', 1));
+  }
+}
+
+console.log('\nv0.13: first use, her planner kept as it is (Dec 1 2026)');
+{
+  const blank = fresh();
+  check('a new planner starts with an empty week, nothing for later', DAYS.every((d) => PERIODS.every((p) => blank.schedule[d][p].length === 0)) && blank.leftovers.length === 0 && Object.keys(blank.series).length === 0);
+  check('a new planner offers everyday activities, nothing personal, no reminders', blank.library.length >= 8 && blank.library.every((a) => a.reminder === false && !a.note && a.steps.length === 0));
+  check('a new planner starts simple: by time of day, no steps, first use not seen', blank.settings.planStyle === 'blocks' && blank.settings.showSteps === false && blank.settings.tutorialDone === false);
+  check('the everyday activities exist in French too', starterLibrary('fr').find((a) => a.id === 'walk').name === 'Marche' && starterLibrary('fr').length === starterLibrary('en').length);
+  check('demo mode still gets the example week', countAll(fresh({ example: true }).schedule) > 10);
+  // Her planner as saved by v0.12 (no new settings): everything works as before.
+  const hers = exampleWeek();
+  hers.settings = { ...hers.settings, tutorialDone: true, appReminders: null };
+  delete hers.settings.planStyle; delete hers.settings.showSteps; delete hers.settings.reminderSound; delete hers.settings.dayLimit;
+  const libKey = (lib) => JSON.stringify(lib.map((a) => [a.id, a.name, a.energy, a.duration, a.reminder, a.steps, a.note]));
+  const before = JSON.stringify([hers.schedule, hers.series, hers.leftovers]) + libKey(hers.library);
+  const back = migrate(JSON.parse(JSON.stringify(hers)));
+  check('her saved planner: week, activities, weekly ones and "later" are unchanged', JSON.stringify([back.schedule, back.series, back.leftovers]) + libKey(back.library) === before);
+  check('her saved planner: clock times optional as before, steps still shown, no first-use questions', back.settings.planStyle === 'both' && back.settings.showSteps === true && back.settings.tutorialDone === true);
+  check('her saved planner: her activities keep their own "Remind me"', back.library.filter((a) => a.reminder !== false).length === hers.library.filter((a) => a.reminder !== false).length);
+  const r = applyChange(blank, { type: 'add', day: 'Monday', period: 'Morning', item: { name: 'Dentist', energy: 'yellow' } });
+  check('a new activity has no reminder until she ticks "Remind me"', r.ok && r.state.schedule.Monday.Morning[0].reminder === false);
+  const { remindersFor } = await import('../js/rules.js');
+  const sch = emptySchedule();
+  sch.Monday.Morning.push({ id: 'a', name: 'Ticked', energy: 'green', reminder: true, time: '10:00' }, { id: 'b', name: 'Not ticked', energy: 'green', reminder: false, time: '10:00' });
+  check('reminders: only the activities she ticked', remindersFor(sch, 'Monday', [], 30).flatMap((x) => x.items).map((a) => a.id).join() === 'a');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

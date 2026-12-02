@@ -126,7 +126,7 @@ export function parsePhotoText(text, ctx) {
       out.push({ line, ok: true, change: { type: 'add', day: d, period: usePeriod, item: { ...match, fixed: false, id: newId(), activityId: match.id, ...extra } },
         summary: t('Add {name} to {where}', { name, where: where(d, usePeriod) }) + (time ? ` (${time})` : '') });
     } else {
-      const libraryItem = { id: newId(), name, energy: 'green', duration: 30, fixed: false, reminder: true };
+      const libraryItem = { id: newId(), name, energy: 'green', duration: 30, fixed: false, reminder: false }; // no reminder until she ticks "Remind me" (Dec 1 2026)
       out.push({ line, ok: true, change: { type: 'add', day: d, period: usePeriod, libraryItem, item: { ...libraryItem, id: newId(), activityId: libraryItem.id, ...extra } },
         summary: t('Add {name} (new) to {where}', { name, where: where(d, usePeriod) }) + (time ? ` (${time})` : '') });
     }

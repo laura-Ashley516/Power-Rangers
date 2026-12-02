@@ -4,9 +4,11 @@
 //
 // Track: A - Interface
 
-import { DAYS, PERIODS, ENERGY, DAY_LOAD_LIMIT, setDayLoadLimit } from './config.js';
+import { openEnergyLevel } from './energy-level.js';
+import { DAYS, PERIODS, ENERGY, DAY_LOAD_LIMIT } from './config.js';
 import { ctx, commit, change, undo } from './context.js';
-import { checkDay, suggestBalance, splitChanges, daySignature, openWeek, weekFromSeries, sortByTime } from './rules.js';
+import { checkDay, suggestBalance, splitChanges, daySignature, openWeek, weekFromSeries, sortByTime, copyOfferFor } from './rules.js';
+export { copyOfferFor };
 import { uid } from './store.js';
 import { $, esc, shape, energyLabel, toast, showModal, showPanelModal, closeModal, orderedDays, dateKey, currentPeriodIndex, energyPicker, WEEKLY, CARD_ICON, QUIET_ICON } from './ui-kit.js';
 import { isAppointment, isQuiet } from './store.js';
@@ -45,11 +47,36 @@ export function dayWord(check) {
   const ratio = check.load / check.limit;
   return ratio <= 0.6 ? t('Light day') : ratio < 1 ? t('Getting full') : t('Full day');
 }
-export function budgetHtml(check, { word = false } = {}) {
+export function budgetHtml(check, { word = false, day = null } = {}) {
   const ratio = Math.min(1, check.load / check.limit);
   const cls = check.over ? 'over' : ratio > 0.6 ? 'mid' : '';
   const text = dayWord(check);
-  return `<div class="budget ${cls}" role="img" aria-label="${esc(t('Energy: {word}', { word: text }))}" title="${esc(text)}"><div class="budget-bar" aria-hidden="true"><div class="budget-fill" style="width:${Math.max(check.load ? 6 : 0, Math.round(ratio * 100))}%"></div></div>${word ? `<span>${esc(text)}</span>` : ''}</div>`;
+  const bar = `<div class="budget-bar" aria-hidden="true"><div class="budget-fill" style="width:${Math.max(check.load ? 6 : 0, Math.round(ratio * 100))}%"></div></div>`;
+  // With a day: a button. Tapping the bar opens help for that day right there (round 4, Dec 1 2026): ideas to make it
+  // lighter, what a full day looks like for her, or keep it as it is. A day over her rules also says "Too full".
+  if (day) return `<button type="button" class="budget budget-btn ${cls}" data-energy-day="${day}" aria-label="${esc(t('{day}, energy: {word}. Tap for help.', { day: tDay(day), word: text }))}">${bar}${word ? `<span>${esc(text)}</span>` : ''}${check.over && !word ? `<b class="too-full">${t('Too full')}</b>` : ''}</button>`;
+  return `<div class="budget ${cls}" role="img" aria-label="${esc(t('Energy: {word}', { word: text }))}" title="${esc(text)}">${bar}${word ? `<span>${esc(text)}</span>` : ''}</div>`;
+}
+
+// What she sees after tapping a day's energy bar.
+const pts = (n) => String(Math.round(n * 10) / 10);
+export function openDayEnergy(day) {
+  const check = checkDay(ctx.state.schedule, day);
+  const ideas = check.over ? suggestBalance(ctx.state.schedule, { keep: keptDays() }).filter((p) => p.fromDay === day) : [];
+  const title = check.over ? t('{day} is fuller than your rules', { day: tDay(day) }) : `${tDay(day)}: ${dayWord(check)}`;
+  const modal = showPanelModal(title, `<p class="muted">${t('{load} points. A full day for you is {limit}.', { load: pts(check.load), limit: pts(check.limit) })}</p>
+    <div class="menu-list">
+      ${check.over ? (ideas.length ? `<button type="button" class="primary" data-de="lighter">${t('See ideas to make {day} lighter', { day: dayInText(day) })}<small>${t('Nothing changes until you choose.')}</small></button>` : `<p class="muted">${t('No easy moves found for this day. You can keep it as it is, or move something yourself.')}</p>`) : ''}
+      <button type="button" data-de="energy">${t('What a full day looks like for me')}<small>${t('Build a full day for you.')}</small></button>
+      ${check.over ? `<button type="button" data-de="keep">${t('Keep {day} as it is', { day: dayInText(day) })}<small>${t('For a day you cannot change, like a visit.')}</small></button>` : ''}
+    </div><div class="modal-actions"><button type="button" id="deClose">${t('Close')}</button></div>`);
+  $('deClose').onclick = closeModal;
+  modal.querySelectorAll('[data-de]').forEach((b) => (b.onclick = () => {
+    closeModal();
+    if (b.dataset.de === 'lighter') openBalance({ day });
+    if (b.dataset.de === 'energy') openEnergyLimit();
+    if (b.dataset.de === 'keep') keepDay(day);
+  }));
 }
 // Read one day aloud. The words are spoken, and hidden for screen
 // readers, nothing visible is added to the page.
@@ -99,12 +126,12 @@ export function renderCard(a, day, period, index, kind = 'scheduled') {
   const movedThisWeek = kind === 'scheduled' && usual && (usual.day !== day || usual.period !== period);
   const time = a.time && kind !== 'library' ? clock(a.time) : '';
   const label = [time, a.name, energyLabel(energy), lock ? t('every week') : '', movedThisWeek ? t('moved this week (usually {where})', { where: where(usual.day, usual.period) }) : '', a.voiceNew ? t('added from a voice note') : ''].filter(Boolean).join(', ');
-  const meta = [a.duration ? `<span class="dur">${a.duration} min</span>` : '', a.steps?.length && kind !== 'library' ? `<span class="dur">☑ ${t('{n} steps', { n: a.steps.length })}</span>` : ''].filter(Boolean).join(' ');
+  const meta = [a.duration ? `<span class="dur">${a.duration} min</span>` : '', a.steps?.length && kind !== 'library' && ctx.state.settings.showSteps !== false ? `<span class="dur"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${t('{n} steps', { n: a.steps.length })}</span>` : ''].filter(Boolean).join(' ');
   const controls = kind === 'leftover' ? `<div class="activity-controls"><button class="small" data-action="drop-leftover" title="${esc(t('Remove'))}" aria-label="${esc(t('Remove {name} from later', { name: a.name }))}">×</button></div>` : '';
   const pos = kind === 'scheduled' ? `data-day="${day}" data-period="${period}" data-index="${index}"` : '';
   const icons = (lock ? ` <span class="fixed-lock" title="${esc(t('Every week'))}">${WEEKLY}</span>` : '')
     + (kind !== 'library' && isAppointment(a, ctx.state.library) && (a.questions?.length || a.afterNote) ? ` <span class="fixed-lock" title="${esc(t('Appointment card ready'))}">${CARD_ICON}</span>` : '')
-    + (kind !== 'library' && isQuiet(a, ctx.state.library) ? ` <span class="fixed-lock" title="${esc(t('Quiet time: the device stays silent'))}">${QUIET_ICON}</span>` : '');
+    + (kind !== 'library' && isQuiet(a, ctx.state.library) ? ` <span class="fixed-lock" title="${esc(t('Quiet: no reminder sound'))}">${QUIET_ICON}</span>` : '');
   return `<div class="activity-card ${energy}${lock ? ' fixed' : ''}${a.voiceNew ? ' voice-new' : ''}${ctx.placing?.id === a.id ? ' selected' : ''}" tabindex="0" role="button" aria-label="${esc(label)}" draggable="${draggable}" data-card-type="${kind}" data-id="${esc(a.id)}" ${pos}><div class="activity-text"><div class="activity-name"><span class="activity-shape" aria-hidden="true">${shape(energy)}</span> ${time ? `<b class="card-time">${esc(time)}</b> ` : ''}${esc(a.name)}${icons} ${isNew}</div>${meta ? `<div class="activity-meta">${meta}</div>` : ''}${movedThisWeek ? `<div class="moved-note">${t('This week only')}</div>` : ''}</div>${controls}</div>`;
 }
 
@@ -112,12 +139,24 @@ export function renderCard(a, day, period, index, kind = 'scheduled') {
 export function renderKey() {
   const el = $('energyKey');
   if (!el) return;
-  el.innerHTML = ['green', 'yellow', 'red', 'rest'].map((e) => `<span class="key-item">${shape(e)} ${energyLabel(e)}</span>`).join('')
+  // Every small picture on a card is in the key too (calm-ux review, Dec 1 2026), only when the week has one.
+  const all = DAYS.flatMap((d) => PERIODS.flatMap((p) => scheduleFor(ctx.weekOffset)[d]?.[p] || []));
+  const extra = [
+    all.some((a) => a.seriesId || a.fixed) ? `<span class="key-item key-icon">${WEEKLY} ${t('Every week')}</span>` : '',
+    all.some((a) => isAppointment(a, ctx.state.library) && (a.questions?.length || a.afterNote)) ? `<span class="key-item key-icon">${CARD_ICON} ${t('Appointment card')}</span>` : '',
+    all.some((a) => isQuiet(a, ctx.state.library)) ? `<span class="key-item key-icon">${QUIET_ICON} ${t('Quiet: no reminder sound')}</span>` : '',
+    `<span class="key-item key-icon"><svg class="i" aria-hidden="true"><use href="#i-speak"/></svg> ${t('Read the day aloud')}</span>`,
+  ].join('');
+  el.innerHTML = ['green', 'yellow', 'red', 'rest'].map((e) => `<span class="key-item">${shape(e)} ${energyLabel(e)}</span>`).join('') + extra
     + `<span class="key-logic">${t('More points = more energy. The black star is a high-energy activity.')}</span>`;
 }
 
 // The calendar is a grid, like her paper calendar: one column per day with a clear line between days,
 // and Morning / Afternoon / Evening as rows that line up across the whole week.
+// A phone (under 600 pt, or a phone on its side) shows the week as a list: 7 columns do not fit.
+const stackedQuery = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 599px), (max-height: 479px)') : null;
+export const stackedWeek = () => !!stackedQuery?.matches;
+
 export function renderWeek() {
   const { state } = ctx;
   const grid = $('weekGrid');
@@ -135,24 +174,64 @@ export function renderWeek() {
   });
   // Header row: an empty corner over the period column, then one header per day (big date, like a wall calendar).
   // Tapping a day's header opens it in "One day" below.
- const head = '<div class="cal-corner" aria-hidden="true"></div>' + cols.map((c, i) => `<div class="cal-head${c.isToday ? ' today' : ''}${c.check.over ? ' over' : ''}${i === 6 ? ' col-last' : ''}" role="columnheader"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${tDay(c.day)}</span><span class="day-num">${c.date.getDate()}</span><span class="day-date">${c.isToday ? `<b class="today-word">${t('Today')}</b>` : fmtDate(c.date, { month: 'short' })}</span></button><button type="button" class="read-day-btn" data-read-day="${c.day}" aria-label="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}" title="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}"><svg class="i" aria-hidden="true"><use href="#i-speak"/></svg><span>${t('Read')}</span></button>${budgetHtml(c.check)}</div>`).join('');
+ const headCell = (c, i, word = false) => `<div class="cal-head${c.isToday ? ' today' : ''}${c.check.over ? ' over' : ''}${i === 6 ? ' col-last' : ''}" role="columnheader"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${tDay(c.day)}</span><span class="day-num">${c.date.getDate()}</span><span class="day-date">${c.isToday ? `<b class="today-word">${t('Today')}</b>` : fmtDate(c.date, { month: 'short' })}</span></button><button type="button" class="read-day-btn" data-read-day="${c.day}" aria-label="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}" title="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}"><svg class="i" aria-hidden="true"><use href="#i-speak"/></svg></button>${budgetHtml(c.check, { day: c.day, word })}</div>`;
+  const head = '<div class="cal-corner" aria-hidden="true"></div>' + cols.map((c, i) => headCell(c, i)).join('');
  // One row per time of day: the label on the left, then one box per day.
-  const rows = PERIODS.map((period, pi) => `<div class="cal-period${pi === PERIODS.length - 1 ? ' row-last' : ''}" role="rowheader">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span><span class="period-hours">${periodHours(period)}</span></div>` + cols.map((c, i) => {
+  const periodCell = (period, pi) => `<div class="cal-period${pi === PERIODS.length - 1 ? ' row-last' : ''}" role="rowheader">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span><span class="period-hours">${periodHours(period)}</span></div>`;
+  const slotCell = (c, period, pi, i) => {
     const list = sortByTime(state.schedule[c.day][period] || []);
     const now = c.isToday && pi === nowPi;
     return `<div class="slot${c.isToday ? ' today' : ''}${now ? ' now' : ''}${i === 6 ? ' col-last' : ''}${pi === PERIODS.length - 1 ? ' row-last' : ''}" id="${slotId(c.day, period)}" data-day="${c.day}" data-period="${period}"${now ? ` data-now="${esc(t('Now'))}"` : ''} role="gridcell" aria-label="${now ? esc(t('Now')) + '. ' : ''}${esc(t('{day} {period}: {n} activities. Drop here.', { day: tDay(c.day), period: tPeriod(period), n: list.length }))}">${list.map((a, idx) => renderCard(a, c.day, period, idx, 'scheduled') + (a.energy === 'red' && c.check.restNeeded ? `<div class="rest-hint">${t('then 30 min rest')}</div>` : '')).join('')}</div>`;
-  }).join('')).join('');
-  grid.className = 'cal';
-  grid.setAttribute('role', 'grid');
-  grid.innerHTML = head + rows;
+  };
+  const rows = PERIODS.map((period, pi) => periodCell(period, pi) + cols.map((c, i) => slotCell(c, period, pi, i)).join('')).join('');
+  if (stackedWeek()) {
+    // Phone (Dec 1 2026): the whole week as a list, one day under the other, each with its morning, afternoon and
+    // evening. Same boxes as the grid, so dragging, tapping to place and opening an activity work the same way.
+    grid.className = 'cal cal-stack';
+    grid.removeAttribute('role');
+    grid.innerHTML = cols.map((c) => `<section class="stack-day${c.isToday ? ' today' : ''}" aria-label="${esc(`${tDay(c.day)} ${fmtDate(c.date, { month: 'long', day: 'numeric' })}`)}">${headCell(c, 6, true)}${PERIODS.map((period, pi) => periodCell(period, pi) + slotCell(c, period, pi, 6)).join('')}</section>`).join('')
+      .replace(/ role="(columnheader|rowheader|gridcell)"/g, ''); // a list, not a table
+    // A phone opens the list at today, once (calm-ux, Dec 1 2026); after that it stays where she scrolled.
+    if (!ctx.phoneAtToday && ctx.weekOffset === 0) {
+      ctx.phoneAtToday = true;
+      requestAnimationFrame(() => { const el = grid.querySelector('.stack-day.today'); if (el && el.previousElementSibling) el.scrollIntoView({ block: 'start' }); });
+    }
+  } else {
+    grid.className = 'cal';
+    grid.setAttribute('role', 'grid');
+    grid.innerHTML = head + rows;
+  }
   renderPalette();
   renderTray();
   renderAlerts();
+  renderCopyOffer();
   renderPlaceHint();
   renderKey();
   grid.querySelectorAll('[data-read-day]').forEach((b) => {
   b.onclick = () => readDayAloud(b.dataset.readDay);
 });
+}
+
+// ---------- "Start from last week?" (round 4, Dec 1 2026) ----------
+// A coming week she has not touched yet holds only her every-week activities. If last week also had one-time
+// activities, the week itself offers to bring them over (one tap, Undo after). Shown only inside such a week.
+function renderCopyOffer() {
+  const el = $('copyOffer');
+  if (!el) return;
+  const key = weekKey();
+  const show = copyOfferFor(ctx.state, scheduleFor(ctx.weekOffset - 1), key, ctx.weekOffset);
+  el.classList.toggle('hidden', !show);
+  el.innerHTML = show ? `<div><strong>${t('Start from last week?')}</strong><p>${t('This week has only your every-week activities. Copy last week’s other activities here too? You can undo it.')}</p></div><div class="row"><button type="button" class="primary" data-copy-offer="yes">${t('Copy last week')}</button><button type="button" data-copy-offer="no">${t('No thanks')}</button></div>` : '';
+}
+export function answerCopyOffer(yes) {
+  const key = weekKey();
+  if (!yes) { commit({ ...ctx.state, settings: { ...ctx.state.settings, copyOfferNo: { ...(ctx.state.settings.copyOfferNo || {}), [key]: true } } }); return; }
+  const copy = JSON.parse(JSON.stringify(scheduleFor(ctx.weekOffset - 1)));
+  DAYS.forEach((d) => PERIODS.forEach((p) => (copy[d][p] || []).forEach((a) => { a.id = uid(); delete a.voiceNew; })));
+  ctx.state.touched = true;
+  ctx.undoStack = [...ctx.undoStack, { type: 'snapshot', state: JSON.parse(JSON.stringify(ctx.state)) }].slice(-20);
+  commit({ ...ctx.state, schedule: copy });
+  toast(t('This week now has last week’s activities.'), 6000, { label: t('Undo'), run: undo });
 }
 
 // ---------- My activities (drag in) ----------
@@ -231,12 +310,12 @@ export function renderAlerts() {
   const { over, tips } = ctx.state.settings.alerts ? notes() : { over: [], tips: [] };
   const n = over.length + tips.length;
   const open = !!ctx.state.settings.suggestionsOpen;
-  // Days over her energy rules: a number on "More" (round 3: the suggestions moved into "More things to do").
+  // Days over her energy rules: a number on "Find" (its first suggestion is "Make my week lighter").
   const cnt = $('moreCount');
   if (cnt) {
     cnt.textContent = over.length || '';
     cnt.classList.toggle('hidden', !over.length);
-    $('weekMoreBtn')?.setAttribute('aria-label', over.length ? t('More ({n} days over your energy rules)', { n: over.length }) : t('More'));
+    $('weekMoreBtn')?.setAttribute('aria-label', over.length ? t('Find ({n} days over your energy rules)', { n: over.length }) : t('Find'));
   }
   root.classList.toggle('hidden', !open);
   if (!open) { root.innerHTML = ''; return; }
@@ -270,26 +349,12 @@ export function changeWeek(next) {
 // They only pick counts, like 3 Easy and 3 Moderate. The app adds the
 // energy up inside, Easy 1, Moderate 2.5, High 3.5, and that total is
 // their full day from then on. No number is shown to the user.
-export function openEnergyLimit() {
-  const opts = (n) => Array.from({ length: n + 1 }, (_, i) => `<option value="${i}">${i}</option>`).join('');
-  showModal(t('My energy level'), `<p class="muted">${t('Build a full day for you. Pick how many of each kind fit in a full day.')}</p>
-    <div class="field"><label for="energyEasy">${t('Easy activities in a full day')}</label><select id="energyEasy" name="easy">${opts(6)}</select></div>
-    <div class="field"><label for="energyModerate">${t('Moderate activities in a full day')}</label><select id="energyModerate" name="moderate">${opts(4)}</select></div>
-    <div class="field"><label for="energyHigh">${t('High activities in a full day')}</label><select id="energyHigh" name="high">${opts(3)}</select></div>`, (fd) => {
-    const easy = Number(fd.get('easy') || 0);
-    const moderate = Number(fd.get('moderate') || 0);
-    const high = Number(fd.get('high') || 0);
-    const total = easy * 1 + moderate * 2.5 + high * 3.5;
-    if (!total) { toast(t('Pick at least one activity for a full day.')); return false; }
-    setDayLoadLimit(total);
-    renderWeek();
-    toast(t('Saved. That is a full day for you now.'));
-  }, { submitLabel: t('Save') });
-}
+// "My energy level" is explained in words now (energy-level.js, Dec 1 2026); the old name is kept for callers.
+export function openEnergyLimit() { openEnergyLevel(); }
 
 // "Suggest a lighter week": every proposal is shown and can be unticked; nothing changes until "Apply".
-export function openBalance() {
-  const proposals = suggestBalance(ctx.state.schedule, { keep: keptDays() });
+export function openBalance({ day = null } = {}) {
+  const proposals = suggestBalance(ctx.state.schedule, { keep: keptDays() }).filter((p) => !day || p.fromDay === day);
   if (!proposals.length) { toast(t('Every day is within your energy rules. Nothing to change.')); return; }
   const modal = showPanelModal(t('Suggest a lighter week'), `<p class="muted">${t('These moves keep every day within your rules. Weekly activities are not moved. Untick any you want to keep. If a day cannot change, close this and press “Keep as it is” next to that day.')}</p><ul class="balance-list">${proposals.map((p, i) => `<li><label><input type="checkbox" data-proposal="${i}" checked><span><b>${shape(p.energy)} ${esc(p.name)}</b>: ${tDay(p.fromDay)} → ${p.toDay ? where(p.toDay, p.toPeriod) : t('“Later this week”')}<small>${esc(t(p.why))}</small></span></label></li>`).join('')}</ul><div class="modal-actions"><button type="button" id="balanceCancel">${t('Cancel')}</button><button type="button" class="primary" id="balanceApply">${t('Apply the ticked moves')}</button></div>`);
   $('balanceCancel').onclick = closeModal;
@@ -360,45 +425,3 @@ export function openAddLeftover() {
   }, { submitLabel: t('Add') });
 }
 
-// ---------- "More things to do" (round 3, idea E) ----------
-// Only the extras, never the main pages: big choices written as sentences, each with a picture and a short
-// explanation, in two groups of 5 or fewer (W3C COGA). On a phone it opens from the bottom.
-const ICON = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
-export function moreTiles() {
-  const over = ctx.state.settings.alerts ? notes().over.length : 0;
-  return [
-    // Two groups of 4: a 2-column grid with no gaps (critique Nov 30).
-    { group: 'For my week', items: [
-      ['balance', 'i-feather', t('Make my week lighter'), over ? t('{n} days are over your energy rules. See the suggestions; nothing changes until you choose.', { n: over }) : t('Suggestions for busy days. Nothing changes until you choose.')],
-      ['split', 'i-split', t('Split a task into parts'), t('For example a meal over 3 days')],
-      ['copy', 'i-copy', t('Copy this week to next week'), t('Replaces what is planned next week. You can undo it.')],
-      ['photo', 'i-photo', t('Add from a photo'), t('An appointment card or a paper schedule')],
-    ] },
-    // "Make it mine" and the language live in Settings only: one place each (critique Nov 30).
-    { group: 'For me', items: [
-      ['energy', 'i-bolt', t('My energy level'), t('What a full day looks like')],
-      ['print', 'i-print', t('Print'), t('The week, or one day in big letters')],
-    ] },
-  ];
-}
-export function openWeekMenu() {
-  const groups = moreTiles().map((g) => `<h3 class="more-sub">${t(g.group)}</h3><div class="more-tiles">${g.items.map(([k, ic, title, sub]) =>
-    `<button type="button" class="more-tile" data-menu="${k}">${ICON(ic)}<span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div>`).join('');
-  // Close sits at the top, so it is always in view, also on a phone where the sheet scrolls.
-  const modal = showPanelModal(t('More things to do'), `<button type="button" class="more-close" id="menuClose">${t('Close')}</button>${groups}`);
-  modal.classList.add('more-sheet');
-  modal.parentElement.classList.add('sheet-backdrop');
-  $('menuClose').onclick = closeModal;
-  modal.querySelector('.more-tile')?.focus({ preventScroll: true }); // focus moves into the sheet
-  modal.querySelectorAll('[data-menu]').forEach((b) => (b.onclick = () => {
-    closeModal();
-    const m = b.dataset.menu;
-    const ask = (name) => document.dispatchEvent(new CustomEvent(name));
-    if (m === 'balance') { if (ctx.state.settings.alerts && notes().over.length) toggleSuggestions(true); else openBalance(); }
-    if (m === 'split') openSplit();
-    if (m === 'energy') openEnergyLimit();
-    if (m === 'copy') repeatLastWeek();
-    if (m === 'print') ask('pwr:print');
-    if (m === 'photo') ask('pwr:photo');
-  }));
-}

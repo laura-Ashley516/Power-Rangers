@@ -8,9 +8,9 @@ import { ctx, commit, change, undo, onRender } from './context.js';
 import { load, save, fresh, requestPersistence, exportBackup, importBackup, keepSafetyCopy, safetyCopies, readSafetyCopy, deviceSignature } from './store.js';
 import { $, toast, currentPeriodIndex, dayName, esc } from './ui-kit.js';
 import { openWeek, nextToday } from './rules.js';
-import { renderWeek, changeWeek, weekKey, openBalance, keepDay, openSplit, openAddLeftover, startPlacing, cancelPlacing, placeInto, openWeekMenu, toggleSuggestions, scheduleFor } from './ui-week.js';
+import { renderWeek, changeWeek, weekKey, openDayEnergy, answerCopyOffer, openBalance, keepDay, openSplit, openAddLeftover, startPlacing, cancelPlacing, placeInto, toggleSuggestions, scheduleFor } from './ui-week.js';
 import { renderDaily, addRest, showDay, shownDay, toggleGroup } from './ui-daily.js';
-import { renderLibrary, activityForm, createAndScheduleActivity, openQuickAdd, openCardMenu, handleLibraryClick, renderQuietSettings, toggleQuiet } from './ui-library.js';
+import { renderLibrary, activityForm, createAndScheduleActivity, openAddChooser, openQuickAdd, openCardMenu, handleLibraryClick, renderQuietSettings, toggleQuiet } from './ui-library.js';
 import { printWeek, printDay, printGuide, renderPrintArea } from './print.js';
 import { renderGuide } from './guide.js';
 import { openAppointmentCard } from './ui-appointment.js';
@@ -23,11 +23,14 @@ import { t, tDay, dayInText, setLang, translatePage, fmtDate, fmtTime, tPeriod, 
 import { startReminders, checkReminders, redrawReminder, appRemindersOn } from './reminders.js';
 import { initWakeWord, setWakeWord, redrawWakeSwitch } from './voice/wakeword.js';
 import { openPhoto } from './photo.js';
-import { maybeStartTutorial, openTutorial, startLiveTour } from './tutorial.js';
+import { maybeStartTutorial, startLiveTour } from './tutorial.js';
+import { openEnergyLevel, levelName, syncDayLimit } from './energy-level.js';
 import { openSetup } from './setup.js';
+import { openFind } from './find.js';
 import { isDemo, setDemo, resetDemo } from './store.js';
 
 ctx.state = load();
+syncDayLimit(); // her energy level is kept in the planner now (v0.13); an older planner brings this iPad's one in
 setLang(ctx.state.settings.lang);
 translatePage();
 
@@ -57,7 +60,6 @@ function applySettings() {
   document.body.dataset.theme = s.theme || 'sage';
   $('contrastToggle').setAttribute('aria-checked', s.contrast);
   $('alertsToggle').setAttribute('aria-checked', s.alerts);
-  $('smsToggle').setAttribute('aria-checked', s.sms);
   $('demoToggle').setAttribute('aria-checked', !!s.demoDevice);
   $('modelSelect').value = s.speechModel;
   $('weekStartSelect').value = s.weekStart || 'Sunday';
@@ -73,6 +75,13 @@ function applySettings() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', s.theme === 'dim' ? '#1c1d18' : '#4a5530');
   $('langSelect').value = s.lang;
   $('appRemindToggle').setAttribute('aria-checked', appRemindersOn());
+  $('soundToggle').setAttribute('aria-checked', s.reminderSound !== false);
+  $('soundToggle').disabled = !appRemindersOn();
+  $('stepsToggle').setAttribute('aria-checked', s.showSteps !== false);
+  $('planStyleSelect').value = s.planStyle || 'both';
+  $('energyLevelText').textContent = `${levelName()}. ${t('How much fits in one day before you get too tired.')}`;
+  document.body.dataset.planStyle = s.planStyle || 'both';
+  document.body.classList.toggle('no-steps', s.showSteps === false);
   $('wakeToggle').setAttribute('aria-checked', !!s.wakeWord);
   $('gpuToggle').setAttribute('aria-checked', !!s.fastSpeech);
   setGpu(s.fastSpeech);
@@ -83,12 +92,11 @@ function applySettings() {
 }
 
 // Week or One day on the main schedule screen (the choice is remembered).
-// A phone always shows one day (round 3: 7 columns do not fit); her saved choice is kept for the iPad.
+// The same choice on every screen; a phone shows the whole week as a list (Dec 1 2026).
 const phoneQuery = window.matchMedia?.('(max-width: 599px), (max-height: 479px)');
-const isPhone = () => !!phoneQuery?.matches;
-phoneQuery?.addEventListener?.('change', () => { applyLayout(); renderDaily(); });
+phoneQuery?.addEventListener?.('change', () => { applyLayout(); renderWeek(); renderDaily(); });
 function applyLayout() {
-  const day = ctx.state.settings.layout === 'day' || isPhone();
+  const day = ctx.state.settings.layout === 'day';
   $('weeklyView').classList.toggle('layout-day', day); // CSS hides the grid and its legend (the grid redraws its own classes)
   $('dayPanel').classList.toggle('hidden', !day);
   document.querySelectorAll('[data-layout]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === (day ? 'day' : 'week'))));
@@ -144,12 +152,13 @@ function updateClock() {
   $('topNow').innerHTML = `<span class="top-period">${period}</span><span class="top-sep" aria-hidden="true">·</span><span class="top-next">${nextHtml}</span>`;
 }
 
+onRender(syncDayLimit); // after Undo, a restore or a backup: the energy rules use the planner's level
 onRender(applySettings);
 // Undo stays in the same place, grey when there is nothing to undo; "This week" is grey on this week
 // (round 3: nothing appears or disappears, every button keeps its place).
 onRender(() => {
   $('undoBtn').disabled = !ctx.undoStack.length;
-  $('todayWeekBtn').disabled = ctx.weekOffset === 0;
+  $('todayWeekBtn').classList.toggle('hidden', ctx.weekOffset === 0); // shown only away from this week (calm-ux, Dec 1)
   updateClock();
 });
 onRender(renderWeek);
@@ -158,6 +167,7 @@ onRender(renderLibrary);
 onRender(renderQuietSettings);
 onRender(renderBanner);
 onRender(renderPrintArea);
+onRender(renderGuide); // Help follows the settings (e.g. "Steps to remember" on or off)
 onRender(scheduleAutoBackup); // a copy on the device a few seconds after each change (v3)
 document.addEventListener('pwr-backup', () => renderSaveLine());
 onRender(() => { if (!$('voiceView').classList.contains('hidden')) renderVoiceView(); });
@@ -182,7 +192,8 @@ const setting = (key, value) => commit({ ...ctx.state, settings: { ...ctx.state.
 
 document.querySelectorAll('.navbtn, [data-go]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view || b.dataset.go)));
 // "Microphone blocked: tap for help" (the Hey Cal switch) opens Help at the microphone steps.
-document.addEventListener('pwr:help', (e) => { showView('guide'); $(e.detail)?.scrollIntoView({ block: 'start' }); });
+document.addEventListener('pwr:help', (e) => { showView('guide'); const el = $(e.detail); if (el?.tagName === 'DETAILS') el.open = true; el?.scrollIntoView({ block: 'start' }); });
+document.addEventListener('click', (e) => { if (e.target.closest?.('[data-energy-level]')) openEnergyLevel(); });
 $('prevWeekBtn').onclick = () => changeWeek(ctx.weekOffset - 1);
 $('nextWeekBtn').onclick = () => changeWeek(ctx.weekOffset + 1);
 $('todayWeekBtn').onclick = () => changeWeek(0);
@@ -190,15 +201,20 @@ $('undoBtn').onclick = undo;
 $('voiceBtn').onclick = openVoiceModal;
 $('voiceRecordBtn2').onclick = openVoiceModal;
 // Waiting notes are understood by themselves (ui-device.js startNotePickup), so there is no "Process" button.
-// "More things to do" (ui-week.js openWeekMenu) asks for these by name.
-document.addEventListener('pwr:print', () => (ctx.state.settings.layout === 'day' || isPhone() ? printDay(shownDay()) : printWeek()));
+// Find (find.js), New activity and the Print button ask for these by name.
+document.addEventListener('pwr:print', () => (ctx.state.settings.layout === 'day' ? printDay(shownDay()) : printWeek()));
 document.addEventListener('pwr:photo', () => openPhoto());
+document.addEventListener('pwr:voice', () => openVoiceModal());
+document.addEventListener('pwr:open-day', (e) => { showView('weekly'); showDay(e.detail); setLayout('day'); });
+document.addEventListener('pwr:go', (e) => showView(e.detail));
+$('printBtn').onclick = () => document.dispatchEvent(new CustomEvent('pwr:print'));
 document.addEventListener('pwr:lang', () => setLanguage(ctx.state.settings.lang === 'fr' ? 'en' : 'fr'));
 $('dailyPrint').addEventListener('click', () => printDay(shownDay()));
 document.querySelectorAll('[data-layout]').forEach((b) => (b.onclick = () => setLayout(b.dataset.layout)));
 // "Make it mine" (setup.js): Settings, Help and the week's "More" menu.
 const startSetup = () => openSetup({ setLanguage: (l) => setLanguage(l) });
 document.addEventListener('pwr:setup', startSetup);
+document.addEventListener('pwr:tour', () => startLiveTour());
 const setLanguage = (lang) => {
   setLang(lang);
   translatePage();
@@ -215,6 +231,10 @@ $('langSelect').onchange = (e) => setLanguage(e.target.value);
 $('tutorialBtn').onclick = startLiveTour;
 $('helpTutorialBtn').onclick = startLiveTour;
 $('appRemindToggle').onclick = () => { setting('appReminders', !appRemindersOn()); checkReminders(); };
+$('soundToggle').onclick = () => setting('reminderSound', ctx.state.settings.reminderSound === false);
+$('stepsToggle').onclick = () => { setting('showSteps', ctx.state.settings.showSteps === false); toast(ctx.state.settings.showSteps ? t('Steps to remember: on. Add them when you add or change an activity.') : t('Steps to remember: off. Steps you wrote are kept.'), 6000); };
+$('planStyleSelect').onchange = (e) => { setting('planStyle', e.target.value); toast(t('Saved.')); };
+$('energyLevelBtn').onclick = openEnergyLevel;
 $('gpuToggle').onclick = () => { setting('fastSpeech', !ctx.state.settings.fastSpeech); toast(ctx.state.settings.fastSpeech ? t('Graphics chip on. It is used for the next voice note.') : t('Graphics chip off.')); };
 $('wakeToggle').onclick = () => setWakeWord(!ctx.state.settings.wakeWord); // a tap: also what the iPad needs to start the microphone
 $('demoModeToggle').onclick = () => {
@@ -225,10 +245,10 @@ $('demoExit').onclick = () => setDemo(false);
 $('demoReset').onclick = () => { if (confirm(t('Start the demo again with the example week?'))) resetDemo(); };
 $('printGuideBtn').addEventListener('click', printGuide);
 $('openAddActivity').onclick = () => activityForm();
-$('weeklyAddActivity').onclick = () => createAndScheduleActivity();
+$('weeklyAddActivity').onclick = openAddChooser; // Type it / Say it / From a photo (round 4)
 $('openSplit').onclick = () => openSplit();
 $('trayAdd').onclick = openAddLeftover;
-$('weekMoreBtn').onclick = openWeekMenu;
+$('weekMoreBtn').onclick = openFind; // "Find" in place of "More" (round 4)
 $('fontSelect').onchange = (e) => { setting('font', e.target.value); toast(t('Font saved.')); };
 $('spacingSelect').onchange = (e) => { setting('spacing', e.target.value); toast(t('Spacing saved.')); };
 
@@ -248,13 +268,11 @@ $('contrastToggle').onclick = () => setting('contrast', !ctx.state.settings.cont
 document.addEventListener('change', (e) => { const q = e.target.closest?.('[data-quiet]'); if (q) toggleQuiet(q.dataset.quiet, q.checked); });
 document.querySelectorAll('input[name=textSize]').forEach((r) => (r.onchange = () => { setting('size', r.value); }));
 $('alertsToggle').onclick = () => setting('alerts', !ctx.state.settings.alerts);
-$('smsToggle').onclick = () => { setting('sms', !ctx.state.settings.sms); toast(ctx.state.settings.sms ? t('SMS preference on (an SMS service is still needed).') : t('SMS preference off.')); };
 $('demoToggle').onclick = () => { disconnect(); setting('demoDevice', !ctx.state.settings.demoDevice); renderDemoPanel(); renderConnection(); toast(ctx.state.settings.demoDevice ? t('Demo device on.') : t('Demo device off.')); };
 $('modelSelect').onchange = (e) => { setting('speechModel', e.target.value); toast(t('Speech model saved. It downloads the next time it is needed.')); };
 $('preloadModelBtn').onclick = () => preload(ctx.state.settings.speechModel);
-$('vibrateBtn').onclick = () => { if ('vibrate' in navigator) { navigator.vibrate(180); toast(t('Vibration test requested.')); } else toast(t('Vibration is not supported by this browser.')); };
 $('resetBtn').onclick = () => {
-  if (!confirm(t('Start again with the example week? Your current week and activities are replaced. (A safety copy is kept.)'))) return;
+  if (!confirm(t('Start again with an empty week? Your current week and activities are replaced. (A safety copy is kept.)'))) return;
   keepSafetyCopy(ctx.state, 'before a reset');
   sessionStorage.clear();
   const keep = ctx.state.settings;
@@ -263,7 +281,7 @@ $('resetBtn').onclick = () => {
   state.settings = { ...state.settings, ...keep };
   state.shownWeek = weekKey(0);
   commit(state);
-  toast(t('Planner reset to the example week.'));
+  toast(t('The planner starts again with an empty week.'));
 };
 // Settings → Keep my schedule safe: the safety copies (store.js) and the Home Screen advice.
 function renderSafety() {
@@ -324,6 +342,10 @@ let lastDragEnd = 0; // a drag that ends where it started must not count as a ta
 document.addEventListener('click', (e) => {
   if (Date.now() - lastDragEnd < 400) return;
   const t = e.target;
+  const offer = t.closest('[data-copy-offer]'); // "Start from last week?" (round 4)
+  if (offer) { answerCopyOffer(offer.dataset.copyOffer === 'yes'); return; }
+  const energy = t.closest('[data-energy-day]'); // a day's energy bar: help for that day (round 4)
+  if (energy) { openDayEnergy(energy.dataset.energyDay); return; }
   const action = t.closest('[data-action]');
   if (action) {
     e.stopPropagation();
@@ -457,7 +479,8 @@ document.addEventListener('pointercancel', (e) => endDrag(e, true));
 $('appVersion').textContent = `${t('Version')} ${APP_VERSION}`;
 renderGuide();
 // Opening page (Settings): Week or One day, whatever was on screen last time.
-ctx.state.settings.layout = ctx.state.settings.startView === 'day' ? 'day' : 'week';
+// A phone always opens on the week (a list of the days, at today): Dec 1 2026.
+ctx.state.settings.layout = ctx.state.settings.startView === 'day' && !phoneQuery?.matches ? 'day' : 'week';
 commit(ctx.state);
 updateClock();
 let shownPi = currentPeriodIndex(new Date());
@@ -470,7 +493,7 @@ setInterval(() => { // "Now" moves on through the day
 startReminders();
 startNotePickup(); // over Wi-Fi: the device's voice notes arrive by themselves
 initWakeWord(() => openVoiceModal({ autoStart: true })); // "Hey Cal" (only if she turned it on)
-maybeStartTutorial();
+maybeStartTutorial({ setLanguage });
 updateCount();
 refreshWaiting();
 requestPersistence().then((r) => {

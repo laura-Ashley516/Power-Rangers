@@ -19,7 +19,7 @@ const printedOn = () => fmtDate(new Date(), { month: 'short', day: 'numeric', ye
 
 // Printing one day: with the activity's picture too (the One day view on paper).
 function activity(a, big = false) {
-  const steps = a.steps?.length ? `<br><small>☐ ${a.steps.map(esc).join(' ☐ ')}</small>` : '';
+  const steps = a.steps?.length && ctx.state.settings.showSteps !== false ? `<br><small>☐ ${a.steps.map(esc).join(' ☐ ')}</small>` : '';
   return `<div class="p-act ${a.energy}">${big ? `<span class="p-icon">${iconFor(a)}</span> ` : ''}<span class="p-shape">${shape(a.energy)}</span> ${a.time ? `<b>${esc(clock(a.time))}</b> ` : ''}${esc(a.name)}${a.fixed ? ` <span class="p-lock">(${t('every week')})</span>` : ''}${steps}</div>`;
 }
 

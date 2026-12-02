@@ -40,6 +40,12 @@
 <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></symbol>
 <symbol id="i-ear" viewBox="0 0 24 24"><path d="M7 9.5a5 5 0 0 1 10 0c0 3-2.5 3.6-3.4 5.6-.6 1.4-.9 4.4-3.6 4.4a2.6 2.6 0 0 1-2.6-2.4"/><path d="M10 9.8a2 2 0 0 1 4 0c0 1-1 1.5-1.5 2"/></symbol>
 <symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V5h11v2M9.5 5v14M7.5 19h4M14 12v-1.5h7V12M17.5 10.5V19M16 19h3"/></symbol>
+<symbol id="i-act" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 14h5"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 </svg>
 <div class="app">
@@ -60,7 +66,7 @@
 </nav>
 <div class="app-main">
 <header class="topbar">
-  <div class="top-date"><strong id="topDate"></strong><span class="top-now" id="topNow"></span><span class="save-line save-copy" aria-hidden="true"></span></div>
+  <div class="top-date"><span class="top-brand"><span class="brand-mark"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span>My Week, My Way</span></span><strong id="topDate"></strong><span class="top-now" id="topNow"></span><span class="save-line save-copy" aria-hidden="true"></span></div>
   <div class="top-actions"><button id="wakeIndicator" type="button" class="wake-indicator hidden" role="switch" aria-checked="false"><svg class="i" aria-hidden="true"><use href="#i-ear"/></svg><span class="wake-text"></span><span class="wake-short" aria-hidden="true"></span><span class="wake-knob" aria-hidden="true"></span></button><span class="top-buttons"><button id="voiceBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Voice note</span></button><button id="weeklyAddActivity" type="button" class="primary"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New activity</span></button></span></div>
 </header>
 <main class="main-panel">
@@ -69,7 +75,7 @@
   <div class="calendar-toolbar" aria-label="Week navigation and actions">
     <div class="view-switch" role="group" aria-label="Show"><button type="button" data-layout="week" aria-pressed="true">Whole week</button><button type="button" data-layout="day" aria-pressed="false">One day</button></div>
     <div class="calendar-nav"><h2 id="weekTitle" class="sr-only">My week</h2><button id="prevWeekBtn" class="round" aria-label="Previous week"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button><span id="weekRangeLabel" aria-live="polite">This week</span><button id="nextWeekBtn" class="round" aria-label="Next week"><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></button><button id="todayWeekBtn">This week</button></div>
-    <div class="week-tools"><button id="undoBtn" type="button" disabled><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button><button id="weekMoreBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg><span>More</span><span id="moreCount" class="nav-count warn hidden"></span></button></div>
+    <div class="week-tools"><button id="undoBtn" type="button" disabled><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button><button id="printBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg><span>Print</span></button><button id="weekMoreBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Find</span><span id="moreCount" class="nav-count warn hidden"></span></button></div>
   </div>
   <div id="voiceBanner" role="status" aria-live="polite"></div>
   <div id="reminderBanner" role="alert"></div>
@@ -81,6 +87,7 @@
       <div class="palette-strip"><div class="palette-head"><h3 id="paletteTitle">My activities</h3><p>Drag one into a day, or tap it, then tap a time of day.</p></div><div id="paletteTiles" class="palette-groups"></div></div>
     </aside>
     <div class="week-main">
+      <div id="copyOffer" class="copy-offer hidden" role="region" aria-label="Start from last week"></div>
       <div id="weekGrid" class="week-grid" aria-label="Weekly schedule board"></div>
       <section id="dayPanel" class="day-panel hidden" aria-labelledby="dayTitle">
     <div class="day-head"><div><h2 id="dayTitle">One day</h2><p id="dayDate" class="muted"></p></div><button type="button" id="dailyPrint" class="small">Print this day</button></div>
@@ -101,7 +108,7 @@
   <div id="libraryList" class="library-list"></div>
 </section>
 <section id="voiceView" class="view hidden">
-  <div class="viewhead"><div><h2>Voice notes</h2><p>Notes recorded on this iPad or on the reminder device. They are understood by themselves on this device; nothing is sent online.</p></div><div class="row"><button class="primary" id="voiceRecordBtn2">🎙 Record a note</button></div></div>
+  <div class="viewhead"><div><h2>Voice notes</h2><p>Notes recorded on this iPad or on the reminder device. They are understood by themselves on this device; nothing is sent online.</p></div><div class="row"><button class="primary" id="voiceRecordBtn2"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Record a note</span></button></div></div>
   <div id="voiceProgress" class="notice hidden" role="status" aria-live="polite"></div>
   <div class="panel"><h3>Waiting for your OK</h3><p class="muted">What I understood from your voice notes. Nothing changes until you press “Yes, do it”.</p><div id="confirmList"></div></div>
   <div class="two-col">
@@ -111,11 +118,9 @@
   <div class="panel"><h3>All notes</h3><div id="notesList"></div></div>
 </section>
 <section id="deviceView" class="view hidden">
-  <div class="viewhead"><div><h2>Reminder device</h2><p>Send your schedule to the portable device and collect its voice notes.</p></div><span id="deviceBadge" class="badge">Not connected</span></div>
-  <div class="two-col">
+  <div class="viewhead"><div><h2>Reminder device</h2><p>Send your week to the reminder device and collect its voice notes.</p></div><span id="deviceBadge" class="badge">Not connected</span></div>
+  <div class="device-cols">
     <div class="panel"><h3>Connection</h3><div class="field" style="margin-bottom:10px"><label for="connectionSelect">How the planner reaches the device</label><select id="connectionSelect"><option value="wifi">Wi-Fi</option><option value="bluetooth">Bluetooth</option></select></div><p class="muted" id="deviceHelp">On iPad, open this planner in the Bluefy browser to use Bluetooth. On a laptop, use Chrome or Edge.</p><div class="device-status"><span id="deviceDot" class="status-dot"></span><strong id="deviceStatus" role="status">Not connected</strong></div><div class="row" style="margin-top:14px"><button id="connectBtn" class="primary">Connect to device</button><button id="disconnectBtn">Disconnect</button></div><button id="syncBtn" class="primary" style="width:100%;margin-top:18px">Sync now</button><p id="syncStatus" class="notice" role="status">The schedule is saved locally. Connect the device, then Sync now: it sends your week, sets the device clock, and collects voice notes.</p></div>
-    <div class="panel"><h3>Reminder settings</h3><p class="muted">The planner reminds you 30 minutes before each activity. To skip one, open it and untick “Remind me”.</p><div class="setting-row"><div><strong>Reminders on this iPad too</strong><p>The same reminders as the device, at the same times, while the planner is open. Automatic: on until the reminder device is synced, then off, so you never get two at once. Tap to choose yourself.</p></div><button id="appRemindToggle" class="switch" role="switch" aria-checked="true" aria-label="Reminders on this iPad"></button></div>
-    <div class="setting-row"><div><strong>Vibration reminder</strong><p>Test vibration on this device, if supported.</p></div><button id="vibrateBtn">Test vibration</button></div><div class="setting-row"><div><strong>SMS reminders</strong><p>Interface setting only; an SMS service is needed to send messages.</p></div><button id="smsToggle" class="switch" role="switch" aria-checked="false" aria-label="Enable SMS reminders"></button></div></div>
   </div>
   <div class="panel hidden" id="wifiPanel"><h3>Wi-Fi setup</h3><p class="muted">Done once. The planner and the device meet through an online relay (an MQTT broker). Only this planner and the paired device use the pairing code.</p>
     <div class="setting-row"><div><strong>Pairing code</strong><p>Type this code into the device's setup page (join the <b>PWR-Setup</b> Wi-Fi from this iPad).</p></div><div class="row"><strong id="wifiCodeShow" class="pair-code">—</strong><button id="wifiNewCode" class="small">New code</button></div></div>
@@ -125,16 +130,14 @@
     <div class="row" style="margin-top:12px"><button id="wifiSave" class="primary">Save Wi-Fi setup</button><button id="wifiTest">Test the connection</button></div>
     <p id="wifiStatus" class="notice" role="status">Not tested yet.</p></div>
   <div class="panel" id="demoDevicePanel"><h3>Demo device (for testing)</h3><p class="muted">A pretend reminder device inside the app, so the team can test syncing and voice notes without the hardware. Turn it on in Settings.</p><div id="demoDeviceBody"></div></div>
-  <div class="footer-note">Bluetooth and Wi-Fi messages follow docs/protocol.md (v1; Bluetooth also accepts the first-try v0 firmware).</div>
 </section>
 <section id="settingsView" class="view hidden">
-  <div class="viewhead"><div><h2>Settings</h2><p>Make the planner comfortable to look at and use.</p></div><div class="row"><button class="primary" id="setupBtn" type="button">Make it mine</button><button type="button" class="settings-help" data-go="guide">Help</button></div></div>
-  <div class="two-col">
-  <div class="panel"><h3>Look</h3>
-    <div class="field"><label for="langSelect">Language</label><select id="langSelect"><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></div>
-    <div class="field" style="margin-top:16px"><label for="themeSelect">Colours</label><select id="themeSelect"><option value="sage">Warm light (default)</option><option value="dim">Dark</option><option value="lavender">Soft lavender</option><option value="ocean">Soft blue</option><option value="peach">Soft peach</option></select><span class="hint">Lowering the iPad's brightness helps light sensitivity more than any colour.</span></div>
-    <fieldset class="field text-settings" style="border:0;padding:0;margin:16px 0 0">
-      <legend>Text size</legend>
+  <div class="viewhead"><div><h2>Settings</h2><p>Make the planner comfortable to read and use. Every change is saved at once.</p></div></div>
+  <div class="settings">
+  <div class="panel settings-hero"><div><h3>Make it mine</h3><p>A few easy questions to set up the planner for you: text, colours, how you plan, your energy.</p></div><div class="row"><button class="primary" id="setupBtn" type="button">Make it mine</button><button type="button" id="tutorialBtn">Show the tour</button><button type="button" data-go="guide"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button></div></div>
+  <div class="panel"><h3>Easy to read</h3>
+    <div class="setting-row"><div><strong><label for="langSelect">Language</label></strong></div><select id="langSelect"><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></div>
+    <fieldset class="setting-row text-settings"><legend class="sr-only">Text size</legend><div><strong aria-hidden="true">Text size</strong></div>
       <div class="size-options" role="radiogroup" aria-label="Text size">
         <label><input type="radio" name="textSize" value="small"><span style="font-size:15px">Small</span></label>
         <label><input type="radio" name="textSize" value="standard"><span style="font-size:17px">Standard</span></label>
@@ -142,36 +145,44 @@
         <label><input type="radio" name="textSize" value="xlarge"><span style="font-size:22px">Extra large</span></label>
       </div>
     </fieldset>
-    <div class="field" style="margin-top:16px"><label for="fontSelect">Text font</label><select id="fontSelect"><option value="system">Clear modern (the iPad's own font, default)</option><option value="atkinson">Extra clear letters (Atkinson Hyperlegible Next)</option><option value="serif">Book style (Georgia)</option></select></div>
-    <div class="text-preview" aria-hidden="true"><span class="preview-label">Preview</span><div class="activity-card yellow"><div class="activity-text"><div class="activity-name"><span class="activity-shape">▲</span> Physiotherapy</div><div class="activity-meta">Friday morning · 120 min</div></div></div><p>Try each size and font for a minute and keep the one that is easiest to read.</p></div>
-    <div class="field" style="margin-top:16px"><label for="spacingSelect">Space between things</label><select id="spacingSelect"><option value="comfortable">Comfortable (default)</option><option value="spacious">More space</option></select></div>
+    <div class="setting-row"><div><strong><label for="fontSelect">Letters</label></strong><p>Try each one for a minute and keep the easiest to read.</p></div><select id="fontSelect"><option value="system">Clear modern (default)</option><option value="atkinson">Extra clear letters</option><option value="serif">Book style</option></select></div>
+    <div class="setting-row"><div><strong><label for="themeSelect">Colours</label></strong><p>Lowering the iPad’s brightness helps light sensitivity more than any colour.</p></div><select id="themeSelect"><option value="sage">Warm light (default)</option><option value="dim">Dark</option><option value="lavender">Soft lavender</option><option value="ocean">Soft blue</option><option value="peach">Soft peach</option></select></div>
+    <div class="setting-row"><div><strong><label for="spacingSelect">Space between things</label></strong></div><select id="spacingSelect"><option value="comfortable">Comfortable (default)</option><option value="spacious">More space</option></select></div>
     <div class="setting-row"><div><strong>High contrast</strong><p>Stronger difference between text, background and borders.</p></div><button id="contrastToggle" class="switch" role="switch" aria-checked="false" aria-label="High contrast"></button></div>
-    <div class="field" style="margin-top:8px"><label for="weekStartSelect">The week starts on</label><select id="weekStartSelect"><option value="Sunday">Sunday (like a kitchen calendar)</option><option value="Monday">Monday</option></select></div>
-    <div class="field" style="margin-top:16px"><label for="startViewSelect">Opening page</label><select id="startViewSelect"><option value="weekly">Whole week</option><option value="day">One day</option></select><span class="hint">Choose what opens when you start the planner. You can still switch with Whole week | One day at the top.</span></div>
+    <div class="text-preview" aria-hidden="true"><span class="preview-label">Preview</span><div class="activity-card yellow"><div class="activity-text"><div class="activity-name"><span class="activity-shape">▲</span> Physiotherapy</div><div class="activity-meta">Friday · Morning</div></div></div></div>
   </div>
-  <div class="panel"><h3>Planning help</h3>
-    <div class="setting-row"><div><strong>Energy messages</strong><p>A short, neutral note when a day has more than your rules allow.</p></div><button id="alertsToggle" class="switch" role="switch" aria-checked="true" aria-label="Show energy messages"></button></div>
-    <div class="setting-row"><div><strong>Tutorial</strong><p>A short tour of the planner, and how to put it on the Home Screen like an app.</p></div><button id="tutorialBtn">Show the tutorial</button></div>
+  <div class="panel"><h3>My planner</h3>
+    <div class="setting-row"><div><strong>My energy level</strong><p id="energyLevelText">How much fits in one day before you get too tired.</p></div><button type="button" id="energyLevelBtn">Change</button></div>
+    <div class="setting-row"><div><strong><label for="planStyleSelect">How I plan my day</label></strong><p>You can always add a clock time to an activity.</p></div><select id="planStyleSelect"><option value="blocks">By time of day</option><option value="both">Time of day, and a clock time when needed</option><option value="times">By clock time</option></select></div>
+    <div class="setting-row"><div><strong>Steps to remember</strong><p>A short list under an activity, for example “Health card, list of questions”. Shown in One day and on paper.</p></div><button id="stepsToggle" class="switch" role="switch" aria-checked="false" aria-label="Steps to remember"></button></div>
+    <div class="setting-row"><div><strong>Ideas when a day is too full</strong><p>A short, calm note when a day has more than your energy level. It never stops you.</p></div><button id="alertsToggle" class="switch" role="switch" aria-checked="true" aria-label="Ideas when a day is too full"></button></div>
+    <div class="setting-row"><div><strong><label for="weekStartSelect">The week starts on</label></strong></div><select id="weekStartSelect"><option value="Sunday">Sunday (like a kitchen calendar)</option><option value="Monday">Monday</option></select></div>
+    <div class="setting-row"><div><strong><label for="startViewSelect">When the planner opens</label></strong><p>On a phone, the week opens as a list, at today.</p></div><select id="startViewSelect"><option value="weekly">Whole week</option><option value="day">One day</option></select></div>
   </div>
+  <div class="panel"><h3>Reminders</h3>
+    <div class="setting-row"><div><strong>Reminders</strong><p>Only for activities where you ticked “Remind me”. 30 minutes before, one at a time. It goes away when you press OK, or after 30 minutes. Shown while the planner is open.</p></div><button id="appRemindToggle" class="switch" role="switch" aria-checked="true" aria-label="Reminders"></button></div>
+    <div class="setting-row"><div><strong>Sound</strong><p>A soft sound with each reminder.</p></div><button id="soundToggle" class="switch" role="switch" aria-checked="true" aria-label="Sound with reminders"></button></div>
+    <div class="setting-row quiet-row"><div><strong>Quiet activities</strong><p>No sound during these. The reminder still shows.</p><div id="quietList" class="quiet-list"></div></div></div>
   </div>
-  <div class="panel"><h3>Quiet times</h3><p class="muted" style="margin-bottom:8px">During these activities the reminder device does not vibrate or beep. Reminders wait until after.</p><div id="quietList" class="quiet-list"></div></div>
-  <div class="panel"><h3>Voice understanding</h3><div class="setting-row"><div><strong>Listen for “Hey Cal”</strong><p id="wakeText">Say “Hey Cal” and a voice note starts. Works only while the planner is open and on screen. Understood on this iPad, nothing is sent online. Uses some battery.</p></div><button id="wakeToggle" class="switch" role="switch" aria-checked="false" aria-label="Listen for Hey Cal"></button></div></div>
+  <div class="panel"><h3>Voice</h3><div class="setting-row"><div><strong>Listen for “Hey Cal”</strong><p id="wakeText">Say “Hey Cal” and a voice note starts. Works only while the planner is open and on screen. Understood on this iPad, nothing is sent online. Uses some battery.</p></div><button id="wakeToggle" class="switch" role="switch" aria-checked="false" aria-label="Listen for Hey Cal"></button></div></div>
   <div class="panel"><h3>Keep my schedule safe</h3><div class="setting-row"><div><strong>Storage on this iPad</strong><p id="persistStatus">Checking…</p></div></div><div class="setting-row"><div><strong>Safety copies</strong><p>The planner keeps a copy of everything once a day and before each update. If something goes wrong, go back to one.</p><div id="copyList" class="copy-list"></div></div></div><div class="setting-row" id="homeScreenRow"><div><strong>Home Screen</strong><p id="homeScreenText"></p></div></div><div class="setting-row"><div><strong>Save a backup file</strong><p>Saves your activities, week and settings to a file (Files app or iCloud Drive).</p></div><button id="exportBtn">Save backup</button></div><div class="setting-row"><div><strong>Load a backup file</strong><p>Replaces the planner with a backup you saved earlier.</p></div><label class="file-button"><input id="importInput" type="file" accept="application/json,.json"><span>Load backup</span></label></div></div>
-  <div class="panel"><h3>About</h3><p class="muted" id="appVersion"></p><div class="row" style="margin-top:8px"><button id="checkUpdateBtn" class="small">Check for updates</button><span id="updateStatus" class="muted"></span></div></div>
+  <div class="panel"><h3>About</h3><div class="setting-row"><div><strong id="appVersion"></strong><p id="updateStatus">Updates install by themselves.</p></div><button id="checkUpdateBtn">Check for updates</button></div></div>
   <!-- Team-only options, closed by default, so her Settings page is only what she changes (critique Nov 30). -->
   <details class="panel team-panel"><summary><span class="team-title">For the team</span><span class="team-sub">Test and demo options. Not needed day to day.</span></summary>
-    <div class="field"><label for="modelSelect">Speech model (runs on this iPad, nothing is sent online)</label><select id="modelSelect"><option value="Xenova/whisper-base.en">More accurate (about 80 MB, default)</option><option value="Xenova/whisper-tiny.en">Small and fast (about 40 MB)</option></select></div>
+    <div class="setting-row"><div><strong><label for="modelSelect">Speech model</label></strong><p>Runs on this iPad, nothing is sent online.</p></div><select id="modelSelect"><option value="Xenova/whisper-base.en">More accurate (about 80 MB, default)</option><option value="Xenova/whisper-tiny.en">Small and fast (about 40 MB)</option></select></div>
     <div class="setting-row"><div><strong>Download the speech model now</strong><p id="modelStatus">Downloaded once, then works without internet.</p></div><button id="preloadModelBtn">Download</button></div>
     <div class="setting-row"><div><strong>Use the graphics chip (test)</strong><p>Understands voice notes faster on newer iPads (iPadOS 26). Downloads about 100 MB more, once. If it does not work, the planner goes back to the usual way by itself.</p></div><button id="gpuToggle" class="switch" role="switch" aria-checked="false" aria-label="Use the graphics chip"></button></div>
     <div class="setting-row"><div><strong>Demo device</strong><p>A pretend reminder device, for testing without the hardware.</p></div><button id="demoToggle" class="switch" role="switch" aria-checked="false" aria-label="Use demo device"></button></div>
     <div class="setting-row"><div><strong>Demo mode (Design Day)</strong><p>Shows an example week to visitors. Your own planner is kept apart and comes back when demo mode is off.</p></div><button id="demoModeToggle" class="switch" role="switch" aria-checked="false" aria-label="Demo mode"></button></div>
-    <div class="setting-row"><div><strong>Start again with the example week</strong><p>Replaces the week with the example built from your usual activities.</p></div><button id="resetBtn" class="danger">Reset planner</button></div>
+    <div class="setting-row"><div><strong>Start again with an empty week</strong><p>Empties the week and puts back the everyday activities. A safety copy is kept.</p></div><button id="resetBtn" class="danger">Start again</button></div>
   </details>
+  </div>
 </section>
 <section id="guideView" class="view hidden">
-  <div class="viewhead"><div><h2>How to use the planner</h2><p>One page. Print it and keep it next to the iPad.</p></div><div class="row"><button id="helpTutorialBtn" class="primary">Show the tutorial</button><button id="printGuideBtn">Print this guide</button></div></div>
-  <div class="panel"><ol class="guide-steps" id="guideSteps"></ol></div>
-  <div class="panel" id="micHelp"></div>
+  <div class="viewhead"><div><h2>Help</h2><p>Short answers. Print this page and keep it next to the iPad.</p></div><div class="row"><button id="helpTutorialBtn" class="primary">Show the tour</button><button id="printGuideBtn"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg><span>Print this page</span></button></div></div>
+  <div class="guide-cards" id="guideSteps"></div>
+  <div class="panel" id="homeScreenHelp"></div>
+  <details class="panel guide-more" id="micHelp"></details>
 </section>
 </main>
 </div>

@@ -1,14 +1,18 @@
-// Reminders on the iPad, the same as the device's (client feedback, Nov 2026: "in-app reminders that match
-// the device reminders").
+// Reminders in the planner (Dec 1 2026: the device's vibration motor is dropped, so reminders are shown by the
+// planner itself; no SMS).
 //
-// Same rule as the firmware (pwr_config.h): a reminder REMINDER_LEAD_MIN minutes (30, config.js; Nov 30 2026) before
-//  - each time of day that has activities today (Morning 9:00, Afternoon 13:00, Evening 18:00), and
-//  - each activity with its own clock time (firmware protocol v2).
-// Activities with "Remind me" unticked are left out. During a quiet time the banner still shows,
-// but without vibration.
-// Shown as a calm banner at the top of the planner, with one "OK" button; it never blocks anything.
-// Limits (see docs/research-p3.md): a web app only runs while it is open. Reminders when the planner is
-// closed would need a push server (iPadOS 16.4+, Home Screen app); the reminder device covers that.
+// - Only for activities where she ticked "Remind me" (a new activity starts unticked: she chooses).
+// - REMINDER_LEAD_MIN (30) minutes before: before the activity's clock time, or before its time of day
+//   (Morning 9:00, Afternoon 13:00, Evening 18:00) when it has none.
+// - ONE reminder on screen at a time, never a pile: a newer one takes the place of an older one. It goes away when
+//   she presses "OK", or by itself 30 minutes after it appeared (by then the activity has started). Team decision;
+//   W3C COGA warns against content that times out, so it stays long enough to be seen, and nothing is lost: the
+//   activity is still in the week.
+// - A soft sound with it (Settings → Reminders → Sound), never during a quiet activity. iPads play sound only after
+//   a first tap in the planner, so the first tap prepares it.
+// - A calm banner at the top of the planner, one "OK" button; it never blocks anything.
+// Limits (docs/research-p3.md): a web app only runs while it is open. Reminders while the planner is closed would
+// need a push server (iPadOS 16.4+, Home Screen app).
 //
 // Track: A - Interface
 
@@ -19,6 +23,8 @@ import { $, esc, dayName, dateKey } from './ui-kit.js';
 import { scheduleFor } from './ui-week.js';
 import { iconFor } from './icons.js';
 import { t, tPeriod, clock } from './i18n.js';
+
+export const SHOW_FOR_MIN = 30; // a reminder goes away by itself after this long
 
 const SEEN_KEY = 'pwr-reminders-seen';
 const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { return {}; } };
@@ -32,17 +38,44 @@ const markSeen = (id) => {
 
 const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
-let shown = null;
+let shown = null; // { r, at }
 
-function show(r, { buzz = true } = {}) {
+// A soft two-note sound (no file to download). Made on the first tap: iPads play sound only after one.
+let sound = null;
+const prepareSound = () => {
+  if (sound) return;
+  try { const AC = window.AudioContext || window.webkitAudioContext; sound = new AC(); sound.resume().catch(() => {}); } catch (e) { sound = null; }
+};
+['touchend', 'click', 'keydown'].forEach((type) => document.addEventListener(type, prepareSound, { capture: true, once: true }));
+function chime() {
+  if (!sound || sound.state !== 'running') return;
+  const now = sound.currentTime;
+  [[660, 0], [880, 0.35]].forEach(([f, d]) => {
+    const o = sound.createOscillator(), g = sound.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, now + d);
+    g.gain.exponentialRampToValueAtTime(0.18, now + d + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + d + 0.9);
+    o.connect(g).connect(sound.destination);
+    o.start(now + d); o.stop(now + d + 1);
+  });
+}
+
+const BELL = '<svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>';
+function show(r, { ring = true, at = Date.now() } = {}) {
   const el = $('reminderBanner');
   if (!el) return;
-  shown = r;
+  shown = { r, at };
   const when = r.time ? clock(r.time) : `${tPeriod(r.period).toLowerCase()} (${clock(hhmm(r.start))})`;
-  el.innerHTML = `<div class="reminder"><span class="reminder-bell" aria-hidden="true">🔔</span><div><strong>${esc(t('Coming up: {when}', { when }))}</strong><div class="reminder-items">${r.items.map((a) => `<span class="rem-item"><span class="rem-icon e-${esc(a.energy)}">${iconFor(a)}</span> ${esc(a.name)}</span>`).join('')}</div></div><button type="button" class="primary" id="reminderOk">${t('OK')}</button></div>`;
-  $('reminderOk').onclick = () => { markSeen(dateKey(new Date()) + ':' + r.id); el.innerHTML = ''; shown = null; checkReminders(); };
-  // Vibrate (where the browser can) only after she has used the page: browsers block it before that.
-  if (buzz && !r.quiet && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([300, 300, 300, 300, 300]);
+  el.innerHTML = `<div class="reminder"><span class="reminder-bell">${BELL}</span><div class="reminder-text"><strong>${esc(t('Coming up: {when}', { when }))}</strong><div class="reminder-items">${r.items.map((a) => `<span class="rem-item"><span class="rem-icon e-${esc(a.energy)}">${iconFor(a)}</span> ${esc(a.name)}</span>`).join('')}</div></div><button type="button" class="primary" id="reminderOk">${t('OK')}</button></div>`;
+  $('reminderOk').onclick = () => { hide(); checkReminders(); };
+  if (ring && !r.quiet && ctx.state.settings.reminderSound !== false) chime();
+}
+function hide() {
+  if (shown) markSeen(dateKey(new Date()) + ':' + shown.r.id);
+  shown = null;
+  const el = $('reminderBanner');
+  if (el) el.innerHTML = '';
 }
 
 // iPad reminders on? (rule in rules.js: her choice, else on until a reminder device has been synced)
@@ -51,19 +84,25 @@ export const appRemindersOn = (state = ctx.state) => remindersOnIpad(state);
 export function checkReminders() {
   const el = $('reminderBanner');
   if (!el) return;
-  if (!appRemindersOn()) { el.innerHTML = ''; shown = null; return; }
-  if (shown) return; // one at a time, until she presses OK
+  if (!appRemindersOn()) { if (shown) { shown = null; el.innerHTML = ''; } return; }
+  // Gone by itself 30 minutes after it appeared.
+  if (shown && Date.now() - shown.at >= SHOW_FOR_MIN * 60000) hide();
   const now = new Date();
   const mins = now.getHours() * 60 + now.getMinutes();
   const today = dateKey(now);
   const done = seen();
   const due = remindersFor(scheduleFor(0), dayName(now), ctx.state.library, REMINDER_LEAD_MIN)
-    .find((r) => mins >= r.at && mins < r.start && !done[today + ':' + r.id]);
-  if (due) show(due);
+    .filter((r) => mins >= r.at && mins < r.start && !done[today + ':' + r.id]);
+  const latest = due[due.length - 1];
+  if (!latest || latest.id === shown?.r.id) return;
+  // Older ones that are still due are let go: only the newest is shown, so they never pile up.
+  due.slice(0, -1).forEach((r) => markSeen(today + ':' + r.id));
+  if (shown) markSeen(today + ':' + shown.r.id);
+  show(latest);
 }
 
-// Draw the banner again (e.g. after the language changed), without vibrating.
-export function redrawReminder() { if (shown) show(shown, { buzz: false }); }
+// Draw the banner again (e.g. after the language changed), without sound.
+export function redrawReminder() { if (shown) show(shown.r, { ring: false, at: shown.at }); }
 
 export function startReminders() {
   checkReminders();

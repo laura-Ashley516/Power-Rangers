@@ -7,7 +7,7 @@ import { DAYS, PERIODS, PERIOD_TIMES, REMINDER_LEAD_MIN, periodOfTime } from './
 import { ctx, commit, change, snapshotUndo, undo } from './context.js';
 import { uid, isAppointment } from './store.js';
 import { openAppointmentCard } from './ui-appointment.js';
-import { $, esc, shape, shapeText, energyLabel, toast, showModal, closeModal, energyPicker, orderedDays } from './ui-kit.js';
+import { $, esc, shape, shapeText, energyLabel, toast, showModal, showPanelModal, closeModal, energyPicker, orderedDays } from './ui-kit.js';
 import { placeInto, openSplit } from './ui-week.js';
 import { iconFor, ICON_CHOICES, drawing } from './icons.js';
 import { t, tDay, tPeriod, tPeriodHours, where, clock } from './i18n.js';
@@ -19,14 +19,27 @@ const box = 'style="width:24px;height:24px"';
 export function renderLibrary() {
   // Every week or not is set on the week's cards (tap a card); an activity used by a weekly one cannot be deleted.
   const weekly = new Set(Object.values(ctx.state.series || {}).map((x) => x.item.activityId));
-  $('libraryList').innerHTML = ctx.state.library.map((a) => `<article class="library-item ${esc(a.energy)}"><span class="lib-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span><span class="chip e-${esc(a.energy)}">${shape(a.energy)} ${energyLabel(a.energy)}</span><h4>${esc(a.name)}</h4><p>${a.duration ? `${a.duration} min` : ''}${weekly.has(a.id) ? ` · ${t('in your week every week')}` : ''}${a.steps?.length ? ` · ${t('{n} steps', { n: a.steps.length })}` : ''}${a.note ? `<br>${esc(a.note)}` : ''}</p><div class="row"><button class="small" data-add-to-schedule="${esc(a.id)}">${t('Add to the week')}</button><button class="small" data-split-library="${esc(a.id)}">${t('Split into parts')}</button><button class="small" data-edit-library="${esc(a.id)}">${t('Edit')}</button>${weekly.has(a.id) ? '' : `<button class="small danger" data-delete-library="${esc(a.id)}">${t('Delete')}</button>`}</div></article>`).join('') || `<p>${t('No activities yet. Create one to get started.')}</p>`;
+  $('libraryList').innerHTML = ctx.state.library.map((a) => `<article class="library-item ${esc(a.energy)}"><span class="lib-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span><span class="chip e-${esc(a.energy)}">${shape(a.energy)} ${energyLabel(a.energy)}</span><h4>${esc(a.name)}</h4><p>${a.duration ? `${a.duration} min` : ''}${weekly.has(a.id) ? ` · ${t('in your week every week')}` : ''}${a.steps?.length && ctx.state.settings.showSteps !== false ? ` · ${t('{n} steps', { n: a.steps.length })}` : ''}${a.note ? `<br>${esc(a.note)}` : ''}</p><div class="row"><button class="small" data-add-to-schedule="${esc(a.id)}">${t('Add to the week')}</button><button class="small" data-split-library="${esc(a.id)}">${t('Split into parts')}</button><button class="small" data-edit-library="${esc(a.id)}">${t('Edit')}</button>${weekly.has(a.id) ? '' : `<button class="small danger" data-delete-library="${esc(a.id)}">${t('Delete')}</button>`}</div></article>`).join('') || `<p>${t('No activities yet. Create one to get started.')}</p>`;
 }
 
 export function scheduleFromLibrary(activityId, day, period, opts) { placeInto('library', activityId, day, period, opts); }
 
 // Day + time of day, and an optional clock time (client feedback, Nov 2026: "add an hour when adding an activity").
 // When a time is typed, the time of day follows it (10:30 → Morning).
-const whenFields = (day, period, time = '') => `<div class="row" style="margin-top:12px"><div class="field"><label for="fDay">${t('Day')}</label><select id="fDay" name="day">${days().map((d) => `<option value="${d}" ${d === day ? 'selected' : ''}>${tDay(d)}</option>`).join('')}<option value="">${t('Later this week')}</option></select></div><div class="field"><label for="fPeriod">${t('Time of day')}</label><select id="fPeriod" name="period">${PERIODS.map((p) => `<option value="${p}" ${p === period ? 'selected' : ''}>${tPeriodHours(p)}</option>`).join('')}</select></div><div class="field"><label for="fTime">${t('At (optional)')}</label><input id="fTime" name="time" type="time" step="300" value="${esc(time || '')}"></div></div>`;
+// How she plans (Settings → How I plan my day, Dec 1 2026): "By time of day" keeps the clock time tucked away
+// ("Add a clock time"), "By clock time" asks for it first, "both" shows it as optional (as before v0.13).
+const planStyle = () => ctx.state.settings.planStyle || 'both';
+export const timeField = (time = '') => {
+  const style = planStyle();
+  const input = `<input id="fTime" name="time" type="time" step="300" value="${esc(time || '')}">`;
+  if (style === 'blocks') return `<details class="field time-more"${time ? ' open' : ''}><summary>${t('Add a clock time')}</summary><label for="fTime" class="sr-only">${t('At')}</label>${input}</details>`;
+  return `<div class="field"><label for="fTime">${style === 'times' ? t('At') : t('At (optional)')}</label>${input}</div>`;
+};
+const whenFields = (day, period, time = '') => {
+  const dayF = `<div class="field"><label for="fDay">${t('Day')}</label><select id="fDay" name="day">${days().map((d) => `<option value="${d}" ${d === day ? 'selected' : ''}>${tDay(d)}</option>`).join('')}<option value="">${t('Later this week')}</option></select></div>`;
+  const periodF = `<div class="field"><label for="fPeriod">${planStyle() === 'times' ? t('Or time of day') : t('Time of day')}</label><select id="fPeriod" name="period">${PERIODS.map((p) => `<option value="${p}" ${p === period ? 'selected' : ''}>${tPeriodHours(p)}</option>`).join('')}</select></div>`;
+  return `<div class="row" style="margin-top:12px">${dayF}${planStyle() === 'times' ? timeField(time) + periodF : periodF + timeField(time)}</div>`;
+};
 // Typing a time picks the matching time of day.
 function wireTime() {
   const ti = $('fTime'), pe = $('fPeriod');
@@ -39,8 +52,8 @@ const periodFor = (fd) => periodOfTime(readTime(fd)) || fd.get('period');
 // "Repeat every week": offered when she puts an activity in a day (new activity, quick add); tapping a card changes it later.
 const repeatField = (on) => `<div class="setting-row" style="margin-top:12px"><label for="fFixed"><strong>${t('Repeat every week')}</strong><p class="muted">${t('It comes back to the same place every week. You can still move it for one week.')}</p></label><input id="fFixed" name="fixed" type="checkbox" ${on ? 'checked' : ''} ${box}></div>`;
 
-// "Remind me": one big tickbox, ticked by default, that says exactly when the reminder comes
-// (client feedback, Nov 30 2026). Always REMINDER_LEAD_MIN (30) minutes before: the set time, or the start of the
+// "Remind me": one big tickbox that says exactly when the reminder comes (client feedback, Nov 30 2026).
+// Unticked for a new activity: reminders only where she asks for one (Dec 1 2026). Always REMINDER_LEAD_MIN (30) minutes before: the set time, or the start of the
 // time of day when there is no set time.
 const remindField = (on) => `<label class="remind-tick" for="fReminder"><input id="fReminder" name="reminder" type="checkbox" ${on ? 'checked' : ''}><span class="remind-box" aria-hidden="true"></span><span><strong>${t('Remind me')}</strong><span class="remind-when" id="remindWhen"></span></span></label>`;
 const minToHHMM = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -66,16 +79,21 @@ const iconField = (a) => {
   return `<fieldset class="field icon-field"><legend>${t('Picture')}</legend><div class="icon-options"><label title="${esc(t('Chosen from the name'))}"><input type="radio" name="icon" value="" ${current ? '' : 'checked'}><span class="icon-auto">${t('Auto')}</span></label>${ICON_CHOICES.map((i) => `<label><input type="radio" name="icon" value="${i}" ${current === i ? 'checked' : ''} aria-label="${i}"><span>${drawing(i)}</span></label>`).join('')}</div></fieldset>`;
 };
 
+// "Steps to remember" only when she turned it on (Settings); steps already written are kept either way.
+// At most 5 short steps (research: some people hold only one to three things at once, W3C COGA 2.2).
+export const MAX_STEPS = 5;
+const stepsField = (a) => (ctx.state.settings.showSteps === false ? ''
+  : `<div class="field" style="margin-top:12px"><label for="fSteps">${t('Steps to remember (optional, one per line)')}</label><textarea id="fSteps" name="steps" rows="3" placeholder="${esc(t('e.g. Health card\nList of questions'))}">${esc((a.steps || []).join('\n'))}</textarea><span class="hint">${t('Up to 5 short steps. Shown under the activity in One day and on paper.')}</span></div>`);
 const detailFields = (a) => `<div class="row" style="margin-top:12px"><div class="field"><label for="fDuration">${t('About how long (minutes)')}</label><input id="fDuration" name="duration" type="number" min="5" max="600" step="5" value="${a.duration || 30}"></div></div>
-  <div class="field" style="margin-top:12px"><label for="fSteps">${t('Steps to remember (optional, one per line)')}</label><textarea id="fSteps" name="steps" placeholder="${esc(t('e.g. Health card\nList of questions'))}">${esc((a.steps || []).join('\n'))}</textarea><span class="hint">${t('Shown under the activity in One day.')}</span></div>
+  ${stepsField(a)}
   <div class="field" style="margin-top:12px"><label for="fNote">${t('Note (optional)')}</label><input id="fNote" name="note" maxlength="120" value="${esc(a.note || '')}"></div>
   <div style="margin-top:12px">${iconField(a)}</div>
   <div class="setting-row"><label for="fAppointment"><strong>${t('Appointment')}</strong><p class="muted">${t('Adds an appointment card: questions to ask and what to bring.')}</p></label><input id="fAppointment" name="appointment" type="checkbox" ${a.appointment ? 'checked' : ''} ${box}></div>
-  <div class="setting-row"><label for="fQuiet"><strong>${t('Quiet time')}</strong><p class="muted">${t('The device does not vibrate or beep during it; reminders wait until after.')}</p></label><input id="fQuiet" name="quiet" type="checkbox" ${a.quiet ? 'checked' : ''} ${box}></div>`;
+  <div class="setting-row"><label for="fQuiet"><strong>${t('Quiet time')}</strong><p class="muted">${t('No reminder sound during it.')}</p></label><input id="fQuiet" name="quiet" type="checkbox" ${a.quiet ? 'checked' : ''} ${box}></div>`;
 
 const readDetails = (fd) => ({
   duration: Math.max(5, Number(fd.get('duration') || 30)),
-  steps: String(fd.get('steps') || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 8),
+  ...(fd.has('steps') ? { steps: String(fd.get('steps') || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, MAX_STEPS) } : {}),
   note: String(fd.get('note') || '').trim(),
   reminder: fd.has('reminder'),
   appointment: fd.has('appointment'),
@@ -84,7 +102,7 @@ const readDetails = (fd) => ({
 });
 
 export function activityForm(existing = null) {
-  const a = existing || { name: '', energy: 'green', duration: 30, fixed: false, reminder: true, steps: [] };
+  const a = existing || { name: '', energy: 'green', duration: 30, fixed: false, reminder: false, steps: [] }; // "Remind me" unticked until she chooses (Dec 1 2026)
   showModal(existing ? t('Edit activity') : t('New activity'), `
     <div class="field"><label for="fName">${t('Name')}</label><input id="fName" name="name" required maxlength="60" value="${esc(a.name)}" placeholder="${esc(t('e.g. Medical appointment'))}"></div>
     <div style="margin-top:12px">${energyPicker('energy', a.energy)}</div>
@@ -92,7 +110,7 @@ export function activityForm(existing = null) {
     ${detailFields(a)}`, (fd) => {
     const name = String(fd.get('name') || '').trim();
     if (!name) { toast(t('Please write a name.')); return false; }
-    const next = { ...(existing || {}), id: existing?.id || uid(), name, energy: fd.get('energy') || 'green', ...readDetails(fd) };
+    const next = { steps: [], ...(existing || {}), id: existing?.id || uid(), name, energy: fd.get('energy') || 'green', ...readDetails(fd) };
     const state = clone(ctx.state);
     if (existing) {
       state.library = state.library.map((x) => (x.id === existing.id ? next : x));
@@ -114,19 +132,35 @@ export function activityForm(existing = null) {
 }
 
 // "New activity" from the week: create it and put it in a day (or in Later this week) in one step.
+// "New activity" asks how (round 4, Dec 1 2026): type it, say it, or from a photo. The photo tool lives here
+// because she thinks "I want to add this card", not "I want the photo tool".
+export function openAddChooser() {
+  const way = (k, icon, title, sub) => `<button type="button" class="way" data-way="${k}"><svg class="i" aria-hidden="true"><use href="#${icon}"/></svg><span>${title}</span><small>${sub}</small></button>`;
+  const modal = showPanelModal(t('Add an activity'), `<div class="ways">${way('type', 'i-pen', t('Type it'), t('Write the name and pick a day'))}${way('say', 'i-mic', t('Say it'), t('For example: physio on Thursday at 3'))}${way('photo', 'i-photo', t('From a photo'), t('An appointment card or a paper schedule'))}</div><div class="modal-actions"><button type="button" id="wayClose">${t('Cancel')}</button></div>`);
+  $('wayClose').onclick = closeModal;
+  modal.querySelectorAll('[data-way]').forEach((b) => (b.onclick = () => {
+    closeModal();
+    const k = b.dataset.way;
+    if (k === 'type') createAndScheduleActivity();
+    if (k === 'say') document.dispatchEvent(new CustomEvent('pwr:voice'));
+    if (k === 'photo') document.dispatchEvent(new CustomEvent('pwr:photo'));
+  }));
+  modal.querySelector('[data-way]')?.focus({ preventScroll: true });
+}
+
 export function createAndScheduleActivity(day = days()[0], period = 'Morning') {
   showModal(t('New activity'), `
     <div class="field"><label for="fName">${t('Name')}</label><input id="fName" name="name" required maxlength="60" placeholder="${esc(t('e.g. Water the plants'))}"></div>
     <div style="margin-top:12px">${energyPicker('energy', 'green')}</div>
     ${whenFields(day, period)}
     ${repeatField(false)}
-    ${remindField(true)}
-    <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${t('More (length, steps, picture, note)')}</summary>${detailFields({ reminder: true })}</details>`, (fd) => {
+    ${remindField(false)}
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${ctx.state.settings.showSteps === false ? t('More (length, picture, note)') : t('More (length, steps, picture, note)')}</summary>${detailFields({ reminder: false })}</details>`, (fd) => {
     const name = String(fd.get('name') || '').trim();
     if (!name) { toast(t('Please write a name.')); return false; }
     if (fd.has('fixed') && !fd.get('day')) { toast(t('Choose a day for an activity that repeats every week.')); return false; }
     // It also goes in "My activities", so she can drag it into another day later.
-    const activity = { id: uid(), name, energy: fd.get('energy') || 'green', fixed: false, ...readDetails(fd) };
+    const activity = { id: uid(), name, energy: fd.get('energy') || 'green', fixed: false, steps: [], ...readDetails(fd) };
     const time = readTime(fd);
     const item = { ...activity, id: uid(), activityId: activity.id, ...(time ? { time } : {}) };
     if (!fd.get('day')) {
@@ -141,7 +175,7 @@ export function createAndScheduleActivity(day = days()[0], period = 'Morning') {
 // Tap on an empty part of a block: pick one of her activities for it (2 taps), with an optional time.
 export function openQuickAdd(day, period) {
   showModal(t('Add to {day} · {period}', { day: tDay(day), period: tPeriod(period) }), `<div class="field"><label for="quickActivity">${t('Choose an activity')}</label><select name="activityId" id="quickActivity" required size="8" style="min-height:280px">${ctx.state.library.map((a, i) => `<option value="${a.id}" ${i === 0 ? 'selected' : ''}>${shapeText(a.energy)} ${esc(a.name)} — ${energyLabel(a.energy)}</option>`).join('')}</select></div>
-    <div class="row" style="margin-top:12px"><div class="field"><label for="fTime">${t('At (optional)')}</label><input id="fTime" name="time" type="time" step="300"></div></div>
+    <div class="row" style="margin-top:12px">${timeField()}</div>
     ${repeatField(false)}<p class="muted" style="margin-top:8px;font-size:.85em">${t('Not in the list?')} <button type="button" class="small" id="quickNew">＋ ${t('New activity')}</button></p>`, (fd) => {
     const time = readTime(fd);
     scheduleFromLibrary(fd.get('activityId'), day, periodOfTime(time) || period, { everyWeek: fd.has('fixed'), time });
@@ -159,7 +193,7 @@ export function openCardMenu(id) {
   const { a, d, p } = found;
   const usual = a.seriesId ? ctx.state.series?.[a.seriesId] : null;
   const weekly = !!usual;
-  showModal(`<span class="title-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span> ${shape(a.energy)} ${esc(a.name)}`, `<p class="muted">${esc(where(d, p))}${a.time ? ` · ${esc(clock(a.time))}` : ''}${weekly && (usual.day !== d || usual.period !== p) ? ` · ${t('this week only (usually {where})', { where: where(usual.day, usual.period) })}` : ''}</p>${a.steps?.length ? `<p style="margin-top:6px">${t('Steps')}: ${a.steps.map(esc).join(' · ')}</p>` : ''}
+  showModal(`<span class="title-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span> ${shape(a.energy)} ${esc(a.name)}`, `<p class="muted">${esc(where(d, p))}${a.time ? ` · ${esc(clock(a.time))}` : ''}${weekly && (usual.day !== d || usual.period !== p) ? ` · ${t('this week only (usually {where})', { where: where(usual.day, usual.period) })}` : ''}</p>${a.steps?.length && ctx.state.settings.showSteps !== false ? `<p style="margin-top:6px">${t('Steps to remember')}: ${a.steps.map(esc).join(' · ')}</p>` : ''}
     <div class="row" style="margin:10px 0 4px">${isAppointment(a, ctx.state.library) ? `<button type="button" class="primary" id="openApCard">${t('Appointment card: questions and what to bring')}</button>` : ''}<button type="button" id="splitCard">${t('Split into parts')}</button></div>
     <div class="setting-row"><label for="fWeekly"><strong>${t('Every week')}</strong><p class="muted">${weekly ? t('On: it comes back every week on {where}. Untick to keep it only this week.', { where: where(usual.day, usual.period) }) : t('Off: only this week. Tick to repeat it every week in this place.')}</p></label><input id="fWeekly" name="weekly" type="checkbox" ${weekly ? 'checked' : ''} ${box}></div>
     <div style="margin-top:12px">${energyPicker('energy', a.energy, t('Energy and colour'))}</div>

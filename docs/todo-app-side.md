@@ -3,6 +3,20 @@
 Hardware (pins, flashing, the device's own code) is the hardware team's part and is not listed here.
 Already working (tested on her iPad): "Hey Jarvis" listening, device sync over Wi-Fi and Bluetooth.
 
+## Ready in 0.12.0: round 4, features where she needs them (Dec 1, on the project-structure branch; not pushed, not published)
+
+- New activity asks how: Type it, Say it (voice note), From a photo (the photo tool moved here).
+- Print has its own button next to Undo (prints the week, or the day in big letters on One day / a phone).
+- Each day's energy bar is a button: help for that day (ideas to make it lighter for that day only, what a full day
+  looks like, keep it as it is). A day over her rules says "Too full" (not colour alone).
+- "Start from last week?" inside a coming week that still has only her every-week activities (her weekly
+  activities fill every week, so a week is never truly empty). One tap copies last week's other activities, Undo after;
+  "No thanks" hides it for that week.
+- "Find" replaces "More" (preview for Design Day): 6 suggestions to tap, or type / use the iPad keyboard's
+  microphone, in her own words (English, French, small typos); finds her activities too; at most 3 answers, each with
+  one button that does it; never an empty screen. Make it mine and the language are reachable from Find too.
+- 260 tests pass; French complete; checked at 1180x820 and 390x844 in the browser pane.
+
 ## Published in 0.11.3: slim menu on computers (Nov 30: pushed to the project-structure branch and on the test site)
 
 - Team request: the left menu took too much room on a computer. Every screen from 600 pt now uses the slim menu

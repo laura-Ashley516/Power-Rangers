@@ -106,7 +106,13 @@ export const defaultSettings = () => ({
   wakeWord: false,         // listen for "Hey Cal" (voice/wakeword.js); off until she turns it on
   suggestionsOpen: false,  // the Suggestions panel is closed until she opens it
   layout: 'week',          // main screen: 'week' or 'day' (One day), switch at the top
-  tutorialDone: false,     // the first-use tutorial was seen (or skipped)
+  tutorialDone: false,     // the first-use welcome / tour was seen (or skipped)
+  // v0.13 (Dec 1 2026). The defaults here are what a planner saved before v0.13 already did, so her planner works
+  // exactly as before; a brand-new planner (fresh) starts simpler, and the first-use questions can change them.
+  planStyle: 'both',       // 'blocks' (Morning / Afternoon / Evening), 'both' (+ a clock time when needed), 'times'
+  showSteps: true,         // "Steps to remember" under activities (her choice; off in a new planner)
+  reminderSound: true,     // a soft sound with an iPad reminder (never during a quiet activity)
+  dayLimit: null,          // her energy level (a full day); null = the one kept on this iPad before v0.13
 });
 
 export function emptySchedule() {
@@ -176,7 +182,9 @@ function toSeries(s) {
   delete s.skipped;
 }
 
-export function fresh() {
+// The client's example planner (her activities and a realistic week). Used by demo mode (Design Day) and the
+// tests; a new planner starts blank (fresh, below).
+export function exampleWeek() {
   const state = {
     version: STATE_VERSION,
     library: seedLibrary.map((x) => ({ ...x, steps: [...x.steps] })),
@@ -200,6 +208,45 @@ export function fresh() {
   return state;
 }
 
+// What a brand-new planner offers in "My activities" (Dec 1 2026: a new person starts with an empty week and a
+// short list of everyday activities, nothing personal). No reminders until she ticks "Remind me".
+const STARTER = [
+  ['walk', 'Walk', 'Marche', 'green', 30],
+  ['groceries', 'Groceries', 'Épicerie', 'yellow', 60],
+  ['meal', 'Prepare a meal', 'Préparer un repas', 'yellow', 45],
+  ['laundry', 'Laundry', 'Lessive', 'green', 30],
+  ['tidy', 'Tidy up', 'Ranger la maison', 'yellow', 45, { icon: 'clean' }],
+  ['medical', 'Medical appointment', 'Rendez-vous médical', 'yellow', 60, { appointment: true }],
+  ['physio', 'Physiotherapy', 'Physiothérapie', 'yellow', 60, { appointment: true }],
+  ['exercise', 'Exercise', 'Exercice', 'yellow', 45],
+  ['friend', 'See family or a friend', 'Voir un proche', 'yellow', 90],
+  ['call', 'Phone call', 'Appel téléphonique', 'green', 15, { icon: 'phone' }],
+  ['hobby', 'Hobby', 'Loisir', 'green', 30],
+  ['rest', 'Rest', 'Repos', 'rest', 30],
+];
+export function starterLibrary(lang = getLang()) {
+  return STARTER.map(([id, en, fr, energy, duration, extra = {}]) => ({ id, name: lang === 'fr' ? fr : en, energy, duration, fixed: false, reminder: false, steps: [], ...extra }));
+}
+
+// A brand-new planner: an empty week, the everyday activities, simple settings (Dec 1 2026).
+// Saved planners never come here: load() keeps them (migrate), so her planner is never replaced.
+export function fresh({ example = false } = {}) {
+  if (example) return exampleWeek();
+  return {
+    version: STATE_VERSION,
+    library: starterLibrary(),
+    schedule: emptySchedule(),
+    leftovers: [],
+    previous: null,
+    series: {},
+    weeks: {},
+    settings: { ...defaultSettings(), lang: getLang(), planStyle: 'blocks', showSteps: false },
+    changeLog: [],
+    touched: false, // untouched: may be replaced by her planner kept on the device (v3)
+    updatedAt: Date.now(),
+  };
+}
+
 // The first example week (v0.5 and before). Kept for the voice parser tests, whose sentences use it.
 export function sampleWeek() {
   const B = (id, name, energy, duration, fixed = false) => ({ id, name, energy, duration, fixed, reminder: true, steps: [] });
@@ -213,7 +260,7 @@ export function sampleWeek() {
   add('Monday', 'Morning', 's1', 'physio'); add('Monday', 'Afternoon', 's2', 'walk'); add('Tuesday', 'Morning', 's3', 'laundry');
   add('Wednesday', 'Afternoon', 's4', 'shopping'); add('Thursday', 'Morning', 's5', 'physio'); add('Friday', 'Evening', 's6', 'read');
   add('Sunday', 'Morning', 's7', 'church');
-  const state = { ...fresh(), library, schedule, leftovers: [] };
+  const state = { ...exampleWeek(), library, schedule, leftovers: [] };
   toSeries(state);
   return state;
 }
@@ -278,7 +325,7 @@ export function load() {
     if (saved && saved.appVersion !== APP_VERSION && !isDemo()) keepSafetyCopy(raw, 'before an update');
     const current = migrate(saved);
     if (current) { current.appVersion = APP_VERSION; return current; }
-    if (isDemo()) return fresh(); // the demo always starts from the example week
+    if (isDemo()) return fresh({ example: true }); // the demo always starts from the example week
     for (const k of LEGACY_KEYS) {
       const old = migrate(JSON.parse(localStorage.getItem(k)));
       if (old) return old; // the legacy copy is left in place
@@ -287,7 +334,7 @@ export function load() {
     // Never lose a save that could not be opened: it is kept as a safety copy (Settings → Restore).
     if (raw && !isDemo()) keepSafetyCopy(raw, 'could not be opened');
   }
-  return fresh();
+  return isDemo() ? fresh({ example: true }) : fresh();
 }
 
 // ---------- safety copies ----------

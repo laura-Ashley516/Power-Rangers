@@ -1,71 +1,40 @@
-// First-use tutorial (client feedback, Nov 2026: "she wants an app" and "maybe add a tutorial").
-// A real App Store app is not possible for now, so the tutorial shows how to put the planner on the
-// Home Screen: it then opens full screen from its own icon, like an app, and works without internet.
+// First use and the short tour (client feedback, Nov 2026: "maybe add a tutorial"; Dec 1 2026: first-time users get
+// a welcome with their own choices and a tour, and every part can be skipped).
 //
-// - Opens by itself the first time; "Skip" closes it for good; Help and Settings show it again.
-// - One idea per page, a picture, two or three short sentences, big Back / Next buttons, dots for where
-//   she is (W3C COGA: clear steps, no time limit, easy to go back). The language is chosen on page 1.
-// - The Home Screen page is only shown on an iPad / iPhone browser (not when already opened from the icon).
-//   A Home Screen app keeps its own storage, separate from Safari: so the planner is saved in a file first,
-//   and the icon offers to load it on its first opening (the week is never lost in the move).
+// - A new person sees the welcome (setup.js, first run): language, then a few questions, each with "Skip", and
+//   "Skip, set up later" on the first screen. Then the short tour, which also has "Skip tour".
+// - A planner that already exists never sees it again (tutorialDone), so her planner opens as before.
+// - The tour points at the real buttons, one idea per step, 6 steps, "Step 2 of 6", Back / Next, no time limit
+//   (NN/g: short, optional tours, in context; W3C COGA: clear steps, easy to go back, help from anywhere).
+//   Help and Settings show it again.
+// - On an iPad browser, putting the planner on the Home Screen is explained in Help (homeScreenHtml), not in the
+//   tour: it is a one-time job, best done with a helper.
 //
 // Track: A - Interface
 
 import { ctx, commit } from './context.js';
 import { exportBackup, importBackup, keepSafetyCopy } from './store.js';
-import { $, shape, showPanelModal, closeModal, toast } from './ui-kit.js';
-import { t, setLang, translatePage } from './i18n.js';
+import { $, showPanelModal, closeModal, toast } from './ui-kit.js';
+import { t } from './i18n.js';
+import { openSetup } from './setup.js';
 
-const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isStandalone = () => navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+export const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const isStandalone = () => navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
 
 const SHARE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
 
-function pages() {
-  const list = [
-    { pic: '👋', title: t('Welcome to My Week, My Way'), body: `<p>${t('A planner that helps you spread your energy over the week.')}</p><p>${t('Choose your language:')}</p><div class="row tut-lang"><button type="button" data-tut-lang="en" lang="en">English</button><button type="button" data-tut-lang="fr" lang="fr">Français</button></div>` },
-    { pic: '🗓️', title: t('Your week'), body: `<p>${t('Each day is a column. Morning, Afternoon and Evening are the rows.')}</p><p>${t('The bar under each day fills up as the day gets busy: green, then yellow, then red.')}</p>` },
-    { pic: `<span class="tut-shapes">${shape('green')}${shape('yellow')}${shape('red')}${shape('rest')}</span>`, title: t('The shapes'), body: `<p>${t('More points = more energy.')}</p><ul class="tut-list"><li>${shape('green')} ${t('Circle: Easy')}</li><li>${shape('yellow')} ${t('Triangle: Moderate')}</li><li>${shape('red')} ${t('Black star: High energy')}</li><li>${shape('rest')} ${t('Pause: Rest')}</li></ul>` },
-    { pic: '➕', title: t('Add an activity'), body: `<p>${t('Press “New activity”. Write its name, choose its energy and a day. You can add a time if you want.')}</p><p>${t('Or drag one of “My activities” into a day.')}</p>` },
-    { pic: '✋', title: t('Change, split, undo'), body: `<p>${t('Tap an activity to move it, change it, or split it into smaller parts.')}</p><p>${t('Made a mistake? Press “Undo” at the top.')}</p>` },
-    { pic: '☀️', title: t('One day'), body: `<p>${t('At the bottom of the page, “One day” shows today simply, with a picture for each activity. “Now” shows what is happening now.')}</p>` },
-    { pic: '🎙️', title: t('Voice, photo and paper'), body: `<p>${t('“Voice note”: say what to change. “Add from a photo”: take a picture of a paper schedule. “Print”: your week on paper.')}</p>` },
-  ];
-  if (isIos() && !isStandalone()) {
-    list.push({ pic: '📲', title: t('Put the planner on your Home Screen'), body: `<p>${t('Then it opens from its own icon, full screen, like an app, and works without internet.')}</p>
-      <ol class="tut-steps"><li>${t('Press “Save my planner” below (it keeps your week in a file).')} <button type="button" class="small" id="tutSave">${t('Save my planner')}</button></li>
-      <li>${t('At the top of Safari, tap Share {icon}.', { icon: SHARE_ICON })}</li>
-      <li>${t('Choose “Add to Home Screen”, then “Add”.')}</li>
-      <li>${t('Open the new icon. It offers to load your planner from the file.')}</li></ol>` });
-  }
-  list.push({ pic: '✅', title: t('You are ready'), body: `<p>${t('You can see this tour again any time: Help → “Show the tutorial”.')}</p>` });
-  return list;
+// Help: how to put the planner on the Home Screen (iPad / iPhone in Safari only).
+export function homeScreenHtml() {
+  if (!isIos() || isStandalone()) return '';
+  return `<h3>${t('Put the planner on your Home Screen')}</h3><p class="muted">${t('Then it opens from its own icon, full screen, like an app, and works without internet. Best done once, with a helper.')}</p>
+    <ol class="guide-steps"><li><div><strong>${t('Save your planner.')}</strong>${t('It keeps your week in a file.')} <button type="button" class="small" id="tutSave">${t('Save my planner')}</button></div></li>
+    <li><div><strong>${t('Tap Share.')}</strong>${t('At the top of Safari, tap Share {icon}.', { icon: SHARE_ICON })}</div></li>
+    <li><div><strong>${t('Add to Home Screen.')}</strong>${t('Choose “Add to Home Screen”, then “Add”.')}</div></li>
+    <li><div><strong>${t('Open the new icon.')}</strong>${t('It offers to load your planner from the file.')}</div></li></ol>`;
 }
+document.addEventListener('click', (e) => { if (e.target.closest?.('#tutSave')) { exportBackup(ctx.state); toast(t('Your planner is saved in a file (Files app, Downloads).')); } });
 
-export function openTutorial(start = 0) {
-  let i = start;
-  const draw = () => {
-    const list = pages();
-    i = Math.max(0, Math.min(i, list.length - 1));
-    const p = list[i];
-    const modal = showPanelModal(p.title, `<div class="tut"><div class="tut-pic" aria-hidden="true">${p.pic}</div><div class="tut-body">${p.body}</div>
-      <div class="tut-dots" aria-label="${t('Page {n} of {total}', { n: i + 1, total: list.length })}">${list.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div></div>
-      <div class="modal-actions"><button type="button" id="tutSkip">${i === list.length - 1 ? t('Close') : t('Skip')}</button>${i > 0 ? `<button type="button" id="tutBack">${t('Back')}</button>` : ''}${i < list.length - 1 ? `<button type="button" class="primary" id="tutNext">${t('Next')}</button>` : `<button type="button" class="primary" id="tutDone">${t('Start')}</button>`}</div>`);
-    const finish = () => { closeModal(); commit({ ...ctx.state, settings: { ...ctx.state.settings, tutorialDone: true } }); };
-    $('tutSkip').onclick = finish;
-    $('tutBack')?.addEventListener('click', () => { i--; draw(); });
-    $('tutNext')?.addEventListener('click', () => { i++; draw(); });
-    $('tutDone')?.addEventListener('click', finish);
-    $('tutSave')?.addEventListener('click', () => { exportBackup(ctx.state); toast(t('Your planner is saved in a file (Files app, Downloads).')); });
-    modal.querySelectorAll('[data-tut-lang]').forEach((b) => (b.onclick = () => {
-      setLang(b.dataset.tutLang);
-      translatePage();
-      commit({ ...ctx.state, settings: { ...ctx.state.settings, lang: b.dataset.tutLang } });
-      draw();
-    }));
-  };
-  draw();
-}
+const markDone = () => { if (!ctx.state.settings.tutorialDone) commit({ ...ctx.state, settings: { ...ctx.state.settings, tutorialDone: true } }); };
 
 // On the first opening from the Home Screen icon: offer to load the planner saved from Safari.
 function offerLoad() {
@@ -88,60 +57,89 @@ function offerLoad() {
   };
 }
 
-export function maybeStartTutorial() {
+// First opening ever: the welcome and questions, then the tour. setLanguage: main.js's (translates the page).
+export function maybeStartTutorial({ setLanguage } = {}) {
   if (isStandalone() && isIos() && !ctx.state.settings.iconLoadOffered) { setTimeout(offerLoad, 400); return; }
-  if (!ctx.state.settings.tutorialDone) setTimeout(() => startLiveTour(), 400);
+  if (ctx.state.settings.tutorialDone) return;
+  setTimeout(() => {
+    markDone(); // seen once is enough: it never comes back by itself (Settings and Help have it)
+    openSetup({ setLanguage, firstRun: true, onDone: () => setTimeout(startLiveTour, 300) });
+  }, 400);
 }
+
+// One idea per step, on the real button. A step whose button is not on screen (phone, One day) is left out.
 const TOUR_STEPS = [
-  { el: '#palette', view: 'library', title: 'My activities', text: 'These are the activities you do often. Drag one into a day, or tap it then tap a day.' },
-  { el: '#weekGrid', view: 'weekly', title: 'Your week', text: 'This is your week. Morning, Afternoon, and Evening are the times of day.' },
-  { el: '#weeklyAddActivity', view: 'weekly', title: 'New activity', text: 'Add a new activity here. Write its name, choose its energy and a day.' },
-  { el: '#weekMoreBtn', view: 'weekly', title: 'More', text: 'More has extra tools, like My energy level, where you build what a full day looks like for you.' },
-  { el: '.read-day-btn', view: 'weekly', title: 'Hear a day', text: 'Tap “Read” under a day to hear that day read aloud.' },
-  { el: '#voiceBtn', view: 'weekly', title: 'Voice note', text: 'Say what to change. The planner will ask before it changes anything.' },
+  { el: '#weekGrid, #dayPanel', title: 'Your week', text: 'Each day has Morning, Afternoon and Evening. The bar under a day fills up as the day gets busier.' },
+  { el: '#palette', title: 'My activities', text: 'The activities you do often. Drag one into a day, or tap it, then tap where it goes.' },
+  { el: '#weeklyAddActivity', title: 'Add something new', text: 'Type it, say it, or take a photo of an appointment card.' },
+  { el: '#undoBtn', title: 'Undo', text: 'Made a mistake? Undo puts it back. You cannot break anything.' },
+  { el: '#weekMoreBtn', title: 'Find', text: 'Not sure how to do something? Tap Find, then choose, or type what you want in your own words.' },
+  { el: '.nav-help', title: 'Help', text: 'Help explains everything, and shows this tour again.' },
 ];
+const visible = (el) => !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0 && !el.closest('.hidden');
+const targetOf = (step) => [...document.querySelectorAll(step.el)].find(visible) || null;
 
 export function startLiveTour() {
   if (document.querySelector('.tour-overlay')) return; // already open (e.g. Help pressed during the first tour)
+  closeModal();
+  document.querySelector('[data-view="weekly"]')?.click();
+  const steps = TOUR_STEPS.filter((st) => targetOf(st));
+  if (!steps.length) return;
   let i = 0;
   const overlay = document.createElement('div');
   overlay.className = 'tour-overlay';
-  overlay.innerHTML = `<div class="tour-tip"><h3></h3><p></p><div class="tour-actions"><button type="button" data-tour="skip">${t('Skip')}</button><button type="button" data-tour="back">${t('Back')}</button><button type="button" data-tour="next" class="primary">${t('Next')}</button></div></div>`;
+  const tip = document.createElement('div');
+  tip.className = 'tour-tip';
+  tip.innerHTML = `<p class="tour-count"></p><h3></h3><p class="tour-text"></p><div class="tour-actions"><button type="button" data-tour="skip" class="tour-skip">${t('Skip tour')}</button><span class="sp"></span><button type="button" data-tour="back">${t('Back')}</button><button type="button" data-tour="next" class="primary">${t('Next')}</button></div>`;
   // A real dialog for screen readers and keyboards: focus on "Next", Escape closes it (accessibility check, Nov 30).
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.querySelector('h3').id = 'tourTitle';
-  overlay.setAttribute('aria-labelledby', 'tourTitle');
-  overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-  document.body.appendChild(overlay);
-  const tip = overlay.querySelector('.tour-tip');
-function show() {
-  const step = TOUR_STEPS[i];
-  if (step.view) document.querySelector(`[data-view="${step.view}"]`)?.click();
-  const target = document.querySelector(step.el);
-  if (!target) { i++; if (i < TOUR_STEPS.length) show(); else close(); return; }
-  target.scrollIntoView({ block: 'center' });
-  const r = target.getBoundingClientRect();
+  // The tip is its own layer above the dimmed page and the highlighted button, so a big highlight never covers it.
+  tip.setAttribute('role', 'dialog');
+  tip.setAttribute('aria-modal', 'true');
+  tip.querySelector('h3').id = 'tourTitle';
+  tip.setAttribute('aria-labelledby', 'tourTitle');
+  tip.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  document.body.append(overlay, tip);
+  const phone = () => window.matchMedia('(max-width: 599px), (max-height: 479px)').matches;
+  function show() {
+    const step = steps[i];
+    const target = targetOf(step);
+    if (!target) { if (i < steps.length - 1) { i++; show(); } else close(); return; }
+    target.scrollIntoView({ block: 'center' });
+    const r = target.getBoundingClientRect();
+    document.querySelectorAll('.tour-highlight').forEach((el) => el.classList.remove('tour-highlight'));
     target.classList.add('tour-highlight');
+    tip.querySelector('.tour-count').textContent = t('Step {n} of {total}', { n: i + 1, total: steps.length });
     tip.querySelector('h3').textContent = t(step.title);
-    tip.querySelector('p').textContent = t(step.text);
+    tip.querySelector('.tour-text').textContent = t(step.text);
     tip.querySelector('[data-tour="back"]').style.visibility = i === 0 ? 'hidden' : 'visible';
-    tip.querySelector('[data-tour="next"]').textContent = i === TOUR_STEPS.length - 1 ? t('Done') : t('Next');
-    tip.style.top = Math.min(window.innerHeight - 180, r.bottom + 12) + 'px';
-    tip.style.left = Math.max(12, Math.min(window.innerWidth - 320, r.left)) + 'px';
-    document.querySelectorAll('.tour-highlight').forEach((el) => { if (el !== target) el.classList.remove('tour-highlight'); });
+    tip.querySelector('[data-tour="next"]').textContent = i === steps.length - 1 ? t('Done') : t('Next');
+    tip.querySelector('[data-tour="skip"]').style.visibility = i === steps.length - 1 ? 'hidden' : 'visible';
+    if (phone()) { tip.style.top = ''; tip.style.left = ''; tip.classList.add('docked'); } // a sheet at the bottom
+    else {
+      tip.classList.remove('docked');
+      const h = tip.offsetHeight || 200, w = tip.offsetWidth || 340;
+      // Below the button if it fits, else above it, never off screen.
+      const below = r.bottom + 12 + h < window.innerHeight;
+      const above = r.top - h - 12 > 0;
+      if (!below && !above) { tip.style.top = ''; tip.style.left = ''; tip.classList.add('docked'); } // a big area: a sheet at the bottom
+      else {
+        tip.style.top = (below ? r.bottom + 12 : r.top - h - 12) + 'px';
+        tip.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left)) + 'px';
+      }
+    }
     tip.querySelector('[data-tour="next"]').focus();
   }
-function close() {
-  document.querySelectorAll('.tour-highlight').forEach((el) => el.classList.remove('tour-highlight'));
-  overlay.remove();
-  commit({ ...ctx.state, settings: { ...ctx.state.settings, tutorialDone: true } });
-}
-  overlay.addEventListener('click', (e) => {
-    const a = e.target.dataset.tour;
+  function close() {
+    document.querySelectorAll('.tour-highlight').forEach((el) => el.classList.remove('tour-highlight'));
+    overlay.remove();
+    tip.remove();
+    markDone();
+  }
+  tip.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-tour]')?.dataset.tour;
     if (a === 'skip') close();
     if (a === 'back' && i > 0) { i--; show(); }
-    if (a === 'next') { i++; i >= TOUR_STEPS.length ? close() : show(); }
+    if (a === 'next') { i++; if (i >= steps.length) { close(); toast(t('You can see the tour again any time in Help.'), 5000); } else show(); }
   });
   show();
 }

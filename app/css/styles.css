@@ -521,7 +521,9 @@ button.day-title:hover:not(:disabled) { background: transparent; text-decoration
 /* Reminders on the iPad */
 .reminder { display: flex; align-items: center; gap: var(--gap); flex-wrap: wrap; background: var(--surface); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 var(--gap-group); box-shadow: inset 0 0 0 2px var(--accent); }
 .reminder > div { flex: 1; min-width: 220px; }
-.reminder-bell { font-size: 1.6em; }
+.reminder-bell { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); flex: none; }
+.reminder-bell .i { width: 24px; height: 24px; }
+.reminder > .primary { min-width: 96px; }
 .reminder-items { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
 
 /* Demo mode banner */
@@ -631,12 +633,18 @@ body[data-theme="dim"] .period-chip.p-evening { background: #352d47; }
 .view-switch button:hover:not(:disabled) { background: var(--surface); }
 .layout-day #weekGrid, .layout-day #energyKey { display: none !important; }
 /* "Read": a drawn speaker and a word, 48 pt high (critique Nov 30: was an emoji, 24 pt wide) */
-.read-day-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 4px 10px; margin: 2px auto 0; font-size: var(--fs-s); font-weight: 600; color: var(--ink); background: transparent; border: 1px solid var(--line-strong); border-radius: 10px; }
+.read-day-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; margin: 2px auto 0; color: var(--muted); background: transparent; border: 0; border-radius: 50%; } /* a quiet picture, not seven boxed words (calm-ux, Dec 1) */
 .read-day-btn .i { width: 1.2em; height: 1.2em; }
 .tour-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 9999; }
-.tour-highlight { position: relative; z-index: 10000; outline: 4px solid #4a5530; outline-offset: 4px; border-radius: 8px; background: #fffdf6; }
-.tour-tip { position: absolute; width: 300px; max-width: calc(100vw - 24px); background: #fffdf6; border-radius: 12px; padding: 16px; z-index: 10001; }
-.tour-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.tour-highlight { position: relative; z-index: 10000; outline: 4px solid var(--accent); outline-offset: 4px; border-radius: 8px; background: var(--surface); }
+.tour-tip { position: fixed; width: 360px; max-width: calc(100vw - 24px); background: var(--surface); color: var(--ink); border-radius: var(--radius); padding: 20px; z-index: 10003; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+.tour-tip h3 { font-size: var(--fs-l); margin: 2px 0 6px; }
+.tour-count { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--muted); }
+.tour-text { line-height: 1.45; }
+.tour-actions { display: flex; gap: 8px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+.tour-actions .sp { flex: 1; }
+.tour-skip { border-color: transparent; background: transparent; text-decoration: underline; }
+.tour-tip.docked { position: fixed; left: 8px !important; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); top: auto !important; width: auto; max-width: none; }
 .read-day-btn:hover:not(:disabled) { background: var(--surface) !important; }
 /* "Remind me": one big tickbox in every activity form (Nov 30 2026). The real checkbox stays for keyboards and
    screen readers; the drawn box is just bigger. */
@@ -720,6 +728,9 @@ body[data-theme="dim"] .period-chip.p-evening { background: #352d47; }
 
 .topbar { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding-bottom: 16px; }
 .top-date { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.top-brand { display: none; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); } /* the app's name, on a phone only (the rail shows it elsewhere) */
+.top-brand .brand-mark { width: 28px; height: 28px; border-radius: 8px; }
+.top-brand .brand-mark .i { width: 16px; height: 16px; }
 .top-actions { flex: none; }
 .top-date strong { font-size: 1.45em; font-weight: 650; letter-spacing: -.01em; line-height: 1.2; }
 .top-now { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .35em; color: var(--muted); }
@@ -763,8 +774,9 @@ button.round { min-width: 48px; padding: 0; }
    rail above stays as the base the slim one is built on. */
 @media all {
   .rail { width: 96px; padding: 14px 6px calc(14px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
-  .rail-logo { justify-content: center; padding: 2px 0 14px; }
-  .rail-name { display: none; }
+  /* The app's name stays readable: under the mark, on two short lines (team request Dec 1) */
+  .rail-logo { flex-direction: column; justify-content: center; gap: 6px; padding: 2px 0 14px; margin-bottom: 4px; border-bottom: 1px solid var(--line); text-align: center; }
+  .rail-name { display: block; font-size: max(13px, .8em); font-weight: 700; line-height: 1.15; color: var(--ink); text-wrap: balance; overflow-wrap: anywhere; }
   .navbtn { flex-direction: column; justify-content: center; gap: 4px; padding: 10px 2px; font-size: var(--fs-s); text-align: center; line-height: 1.2; }
   .navbtn .nav-count { position: absolute; top: 4px; right: 12px; margin: 0; }
   .app-main { padding: 14px max(18px, env(safe-area-inset-right)) 40px 18px; }
@@ -791,6 +803,7 @@ button.round { min-width: 48px; padding: 0; }
   .app-main { padding: 12px max(14px, env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
   .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
   .top-date strong { font-size: 1.3em; }
+  .top-brand { display: flex; margin-bottom: 4px; }
   .top-hours { display: none; }
   .top-actions { display: contents; }
   .wake-indicator { grid-column: 2; grid-row: 1; padding: 6px 8px 6px 12px; }
@@ -801,12 +814,15 @@ button.round { min-width: 48px; padding: 0; }
   .top-buttons button { min-height: 52px; }
   .top-now { display: grid; gap: 0; }
   .top-sep { display: none; }
-  .view-switch { display: none; }
+  .view-switch { display: flex; grid-column: 1 / -1; order: 0; margin: 0; } /* Whole week | One day, on a phone too (Dec 1) */
+  .view-switch button { flex: 1; }
   /* arrows and dates on one row; Undo, This week and More under them */
-  .calendar-toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; }
+  .calendar-toolbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .calendar-nav, .week-tools { display: contents; }
-  #prevWeekBtn { order: 1; } #weekRangeLabel { order: 2; min-width: 0; font-size: var(--fs-m); align-self: center; } #nextWeekBtn { order: 3; }
-  #todayWeekBtn { order: 4; } #undoBtn { order: 5; } #weekMoreBtn { order: 6; } /* Undo and More side by side, as on the iPad */
+  #prevWeekBtn { order: 1; } #weekRangeLabel { order: 2; grid-column: span 2; min-width: 0; font-size: var(--fs-m); align-self: center; } #nextWeekBtn { order: 3; }
+  /* This week, then Undo, Print and Find side by side, as on the iPad; icon above the word, like the dock */
+  #todayWeekBtn { order: 4; } #undoBtn { order: 5; } #printBtn { order: 6; } #weekMoreBtn { order: 7; }
+  #todayWeekBtn, .week-tools button { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: var(--fs-s); line-height: 1.15; }
   .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
   /* Today's plan first; all her activities right under it (the full list would push today off the screen) */
   .week-wrap-calm { display: flex; flex-direction: column; }
@@ -825,3 +841,126 @@ button.round { min-width: 48px; padding: 0; }
 .team-panel[open] > summary { margin-bottom: 12px; }
 .team-title { font-size: var(--fs-l); font-weight: 600; }
 .team-sub { color: var(--muted); font-size: var(--fs-s); }
+
+/* "Add an activity": three big ways (round 4, Dec 1 2026) */
+.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
+.way { display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 140px; padding: 18px 10px; border-radius: 14px; text-align: center; font-weight: 650; font-size: var(--fs-l); }
+.way .i { width: 2.1em; height: 2.1em; color: var(--accent); }
+.way small { font-size: var(--fs-s); font-weight: 400; color: var(--muted); line-height: 1.3; }
+@media (max-width: 599px) { .ways { grid-template-columns: 1fr; } .way { min-height: 0; grid-template-columns: auto 1fr; justify-items: start; text-align: left; align-items: center; } .way small { grid-column: 2; } .way .i { grid-row: span 2; } }
+
+/* A day's energy bar is a button (round 4): tap for help with that day */
+.budget-btn { width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; background: transparent; font: inherit; font-size: var(--fs-s); font-weight: 400; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; cursor: pointer; }
+.budget-btn:hover:not(:disabled) { background: var(--surface); border-color: var(--line); }
+.cal-head .budget-btn { margin-top: 2px; }
+.too-full { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--high) 70%, var(--surface)); color: var(--high-ink); border: 1px solid var(--high-mark); font-size: .92em; font-weight: 700; white-space: nowrap; }
+.day-budget .budget-btn { justify-content: flex-start; }
+
+/* "Start from last week?" inside a week that has only the every-week activities (round 4) */
+.copy-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 16px; margin-bottom: 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line-strong); }
+.copy-offer > div:first-child { flex: 1 1 280px; min-width: 0; }
+.copy-offer p { color: var(--muted); margin-top: 2px; }
+
+/* "Find" (round 4): tap, type or say what you want */
+.find-ask { display: flex; gap: 8px; margin-top: 4px; }
+.find-ask input { flex: 1; min-width: 0; min-height: 52px; font-size: var(--fs-l); padding: 10px 14px; border: 2px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.find-ask button { min-width: 52px; padding: 0; }
+.find-hint { margin-top: 8px; }
+.find-out { display: grid; gap: 10px; margin-top: 14px; }
+.find-label { color: var(--muted); font-weight: 600; }
+.find-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.find-chips button { display: flex; align-items: center; gap: 10px; text-align: left; font-weight: 600; min-height: 56px; }
+.find-chips .i, .ans > .i { width: 1.5em; height: 1.5em; color: var(--accent); }
+.ans { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-strong); }
+.ans > .i { grid-row: span 2; }
+.ans p { color: var(--muted); font-size: var(--fs-s); }
+.ans button { grid-column: 2; justify-self: start; margin-top: 4px; }
+.flash { outline: 4px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 599px) { .find-chips { grid-template-columns: 1fr; } }
+.menu-list button.primary small { color: inherit; opacity: .92; } /* readable on the green button */
+
+/* Phone (Dec 1 2026): the whole week as a list, one day under the other. Each day keeps the grid's look: its date and
+   energy at the top, then morning, afternoon and evening, the time of day on the left. */
+.cal.cal-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; background: transparent; border: 0; border-radius: 0; overflow: visible; }
+.stack-day { display: grid; grid-template-columns: 76px minmax(0, 1fr); background: var(--surface); border: 2px solid var(--line-strong); border-radius: 14px; overflow: hidden; scroll-margin-top: 12px; }
+.stack-day.today { border-color: var(--accent); }
+.cal-stack .cal-head { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 10px; border-right: 0; text-align: left; }
+.cal-stack .cal-head .day-title { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 0; justify-items: start; text-align: left; }
+.cal-stack .cal-head .day-name { font-size: var(--fs-l); color: var(--ink); }
+.cal-stack .cal-head .day-num { font-size: var(--fs-l); }
+.cal-stack .cal-head .budget-btn { grid-column: 1 / -1; justify-content: flex-start; margin: 0; }
+.cal-stack .cal-head .budget span { display: inline; }
+.cal-stack .cal-head .budget-bar { max-width: 120px; }
+.cal-stack .cal-period { padding: 6px 4px; font-size: var(--fs-s); }
+.cal-stack .cal-period .period-hours { white-space: normal; line-height: 1.2; }
+.cal-stack .slot { min-height: 60px; padding: 6px; }
+.cal-stack .activity-name { font-size: 1em; hyphens: manual; -webkit-hyphens: manual; }
+
+/* ---------- v0.13 (Dec 1 2026): Settings, Help, energy level, first use ---------- */
+/* Settings: one calm column, the same row everywhere (what it is on the left, the control on the right). */
+.settings { max-width: 820px; }
+.settings .panel { padding: 20px 24px; }
+.settings .panel > h3 { margin-bottom: 4px; }
+.settings .setting-row > div:first-child { min-width: 0; flex: 1; }
+.settings .setting-row select { width: auto; min-width: 200px; max-width: 46%; flex: none; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); padding: 10px 12px; min-height: 48px; }
+.settings .setting-row > button:not(.switch) { flex: none; }
+.settings fieldset.setting-row { border: 0; border-bottom: 1px solid var(--line); margin: 0; flex-wrap: wrap; }
+.settings fieldset.setting-row .size-options { flex: 1 1 360px; }
+.settings-hero { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; background: var(--accent-soft); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.settings-hero p { color: var(--ink); margin-top: 2px; }
+.quiet-row .quiet-list { margin-top: 10px; }
+@media (max-width: 640px) {
+  .settings .setting-row { flex-wrap: wrap; gap: 10px; }
+  .settings .setting-row select { max-width: 100%; width: 100%; }
+}
+/* Device page: one column, no empty half. */
+.device-cols { max-width: 820px; }
+
+/* Help: one card per topic, with its picture. */
+.guide-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--gap); margin-bottom: var(--gap-group); }
+.guide-card { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: start; background: var(--surface); border-radius: var(--radius); padding: 18px; }
+.guide-card h3 { font-size: 1.05em; margin: 4px 0 4px; }
+.guide-card p { line-height: 1.45; }
+.guide-card .small { margin-top: 10px; }
+.guide-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.guide-icon .i { width: 24px; height: 24px; }
+.guide-shapes { display: flex; gap: 12px; font-size: 1.2em; margin-top: 6px; }
+.guide-more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.guide-more > summary::-webkit-details-marker { display: none; }
+.guide-more > summary h3 { margin: 0; }
+.guide-more > summary::after { content: "▸"; color: var(--muted); }
+.guide-more[open] > summary::after { content: "▾"; }
+.guide-more[open] > summary { margin-bottom: 12px; }
+
+/* My energy level: three described days (no numbers). */
+.lvl { display: grid; gap: 12px; }
+.lvl p { line-height: 1.45; }
+.lvl-key { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; white-space: nowrap; }
+.lvl-q { margin-top: 4px; }
+.lvl-opts { display: grid; gap: 10px; }
+.lvl-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title shapes" "ex ex"; gap: 4px 12px; width: 100%; text-align: left; padding: 14px 16px; border-radius: var(--radius); border: 2px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 400; min-height: 56px; }
+.lvl-opt.on { border-color: var(--accent); background: var(--accent-soft); }
+.lvl-title { grid-area: title; font-weight: 700; font-size: 1.05em; }
+.lvl-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--surface-2); font-size: var(--fs-s); font-weight: 600; }
+.lvl-shapes { grid-area: shapes; display: flex; gap: 4px; align-items: center; font-size: 1.15em; }
+.lvl-ex { grid-area: ex; color: var(--muted); font-size: var(--fs-s); line-height: 1.4; }
+.modal.lvl-modal { width: min(640px, calc(100vw - 32px)); }
+
+/* First use: language on the welcome screen; preview extras. */
+.setup-lang { grid-template-columns: 1fr 1fr; }
+.setup-pv-steps { font-size: .8em; margin-top: 4px; opacity: .85; }
+.setup-pv-bar { display: grid; gap: 4px; font-size: .85em; }
+.setup-pv-meter { display: block; height: 10px; border-radius: 99px; background: rgba(0,0,0,.08); overflow: hidden; }
+.setup-pv-meter i { display: block; height: 100%; background: var(--mod-mark, #b58a1b); border-radius: 99px; }
+
+/* Forms: "Add a clock time" tucked away when she plans by time of day. */
+.time-more { align-self: end; }
+.time-more > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 600; color: var(--accent); }
+.time-more[open] > summary { min-height: 32px; }
+
+/* One day: steps under the activity. */
+.day-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-s); color: var(--muted); margin-top: 2px; }
+.day-steps .i { width: 16px; height: 16px; flex: none; }
+.dur .i { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
+.key-icon { display: inline-flex; align-items: center; gap: 6px; }
+.key-icon .icon, .key-icon .i { width: 1.1em; height: 1.1em; }
