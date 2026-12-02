@@ -261,7 +261,15 @@ export class DeviceLink {
       this.noteBatches = features?.split(',').includes('NOTE_BATCH') ?? false;
       return { version: this.version, name, scheduleCount: Number(count) || 0, notesCount: Number(notes) || 0, payload: this.payload };
     } catch (e) {
-      if (this.t.needsV1) throw new Error('The device did not answer. Check that it is switched on and connected to Wi-Fi.');
+      if (this.t.needsV1) {
+        // Say which case it is (Dec 2 2026), from what the relay knows about the device:
+        const online = this.t.deviceOnline;
+        throw new Error(online === null
+          ? 'The device has never connected with this pairing code. Check that the device uses the same pairing code as this planner (Device page → Wi-Fi setup), then press Sync again.'
+          : online === true
+            ? 'The device is online but did not answer. It may be recording or restarting: wait a minute, then press Sync again.'
+            : 'The device is offline. Switch it on and check that it is on Wi-Fi, then press Sync again.');
+      }
       this.version = 0; // first-try firmware: no HELLO, no backup, no notes
       return { version: 0, scheduleCount: null, notesCount: 0 };
     }

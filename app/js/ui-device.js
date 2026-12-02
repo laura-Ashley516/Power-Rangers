@@ -6,7 +6,7 @@
 import { MAX_DEVICE_ACTIVITIES } from './config.js';
 import { ctx, commit } from './context.js';
 import { BleTransport, FakeTransport, DeviceLink } from './device.js';
-import { MqttTransport, newPairingCode, normalizeCode } from './device-wifi.js';
+import { MqttTransport, newPairingCode, normalizeCode, topicId } from './device-wifi.js';
 import { scheduleToLines, linesToSchedule, isScheduleEmpty, quietLines, deviceSignature, packState, unpackState, keepSafetyCopy, isDemo, backupSig } from './store.js';
 import { t, fmtTime, fmtDate } from './i18n.js';
 import { $, esc, toast } from './ui-kit.js';
@@ -110,7 +110,7 @@ async function connectDevice() {
   } catch (err) {
     link = null;
     transport.disconnect?.();
-    setConnected(false, err.name === 'NotFoundError' ? t('No device selected') : t('Connection failed: {error}', { error: err.message }));
+    setConnected(false, err.name === 'NotFoundError' ? t('No device selected') : t('Connection failed: {error}', { error: t(err.message) }));
     return null;
   }
 }
@@ -119,6 +119,19 @@ export function disconnect() {
   link?.t.disconnect();
   link = null;
   setConnected(false, t('Not connected'));
+}
+// A quiet reset of the connection (background work): no message, the next talk connects again.
+function dropLink() {
+  if (!link) return;
+  try { link.t.disconnect(); } catch (e) { /* already closed */ }
+  link = null;
+  if ($('deviceStatus')) setConnected(false, t('Not connected'));
+}
+// When the iPad wakes up or changes network, an open connection to the relay may be dead without knowing it:
+// start fresh next time (unless a sync is running right now).
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => { if (!deviceBusy && useWifi()) dropLink(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !deviceBusy && useWifi()) dropLink(); });
 }
 
 // Keep the screen on during a sync: a web app pauses when the iPad goes to sleep.
@@ -142,7 +155,18 @@ async function runSync(out) {
     if (!(await connectDevice())) { out.textContent = t('Not synced. Connect the device first.'); return; }
   }
   try {
-    const info = await link.hello(); // also refreshes counts and the packet size
+    let info;
+    try {
+      info = await link.hello(); // also refreshes counts and the packet size
+    } catch (first) {
+      // The old connection may be dead without knowing it (the iPad slept, or moved between Wi-Fi and data):
+      // start a fresh one and ask once more (Dec 2 2026: "Sync stopped: the device did not answer").
+      console.warn('[SYNC] No answer on the old connection; trying a fresh one:', first.message);
+      disconnect();
+      out.textContent = t('Connecting…');
+      if (!(await connectDevice())) { out.textContent = t('Sync stopped: {error} Nothing was lost; try again.', { error: $('deviceStatus').textContent }); return; }
+      info = await link.hello();
+    }
     console.info('[SYNC] Audio transfer mode:', link.noteBatches ? 'NOTE_BATCH' : 'NOTE_GET', '| Device:', info.name, '| Protocol:', info.version);
     await link.setTime();
     out.textContent = useWifi() ? t('Syncing over Wi-Fi… please keep this screen open.') : t('Syncing… please keep this screen open and the device close by.');
@@ -214,7 +238,7 @@ async function runSync(out) {
 function friendlyError(err) {
   const m = err?.message || String(err);
   if (/IDBDatabase|database|transaction|IndexedDB/i.test(m)) return t('the iPad paused the planner’s storage for a moment.');
-  return m;
+  return t(m);
 }
 
 // Understanding runs in the background; the week shows a calm line, then "Do them" (Voice notes, inbox.js).
@@ -267,6 +291,11 @@ export function renderConnection() {
       : t('On iPad, open this planner in the Bluefy browser to use Bluetooth. On a laptop, use Chrome or Edge.');
   const w = s.wifi || {};
   $('wifiCodeShow').textContent = normalizeCode(w.code) || '—';
+  // For the team: the channel this code opens. The device prints the same "STATUS_TOPIC=pwr/…/status" line in its
+  // serial monitor at start; if the two differ, the device has a different pairing code (Dec 2 2026).
+  const code = normalizeCode(w.code);
+  if (code) topicId(code).then((id) => { $('wifiChannel').textContent = t('Device channel: pwr/{id}/status. The device’s serial monitor shows the same STATUS_TOPIC line when its pairing code matches.', { id }); }).catch(() => {});
+  else $('wifiChannel').textContent = '';
   // Fill the fields only when not being typed in.
   if (document.activeElement?.closest?.('#wifiPanel') == null) {
     $('wifiCode').value = w.code || '';
@@ -402,6 +431,7 @@ export async function runAutoBackup() {
       return true;
     } catch (error) {
       console.warn('Automatic copy to the device not done this time:', error.message);
+      dropLink();
       return false;
     }
   }, () => {
@@ -487,6 +517,7 @@ export function startNotePickup() {
           try { await collectNotes(l, (i, n, p) => showCopying({ i, n, p })); } finally { showCopying(null); wakeLock?.release?.().catch(() => {}); }
         } catch (error) {
           console.warn('Voice notes not picked up this time:', error.message);
+          dropLink(); // the next check starts a fresh connection
         }
       });
     }

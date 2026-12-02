@@ -1146,5 +1146,9 @@ export const FR = {
   "Listening could not start, so it is off. The reason is in Settings → Voice.": "L’écoute n’a pas pu démarrer, elle est donc arrêtée. La raison est dans Réglages → Voix.",
   "Not listening. Last try: {reason}": "Pas à l’écoute. Dernier essai : {reason}",
   "The microphone is not allowed for the planner.": "Le microphone n’est pas autorisé pour le planificateur.",
+  "Device channel: pwr/{id}/status. The device’s serial monitor shows the same STATUS_TOPIC line when its pairing code matches.": "Canal de l’appareil : pwr/{id}/status. Le moniteur série de l’appareil affiche la même ligne STATUS_TOPIC quand son code de jumelage correspond.",
+  "The device has never connected with this pairing code. Check that the device uses the same pairing code as this planner (Device page → Wi-Fi setup), then press Sync again.": "L’appareil ne s’est jamais connecté avec ce code de jumelage. Vérifiez que l’appareil utilise le même code que ce planificateur (page Appareil → Configuration Wi-Fi), puis touchez Synchroniser de nouveau.",
+  "The device is online but did not answer. It may be recording or restarting: wait a minute, then press Sync again.": "L’appareil est en ligne mais n’a pas répondu. Il enregistre peut-être ou redémarre : attendez une minute, puis touchez Synchroniser de nouveau.",
+  "The device is offline. Switch it on and check that it is on Wi-Fi, then press Sync again.": "L’appareil est hors ligne. Allumez-le et vérifiez qu’il est connecté au Wi-Fi, puis touchez Synchroniser de nouveau.",
   // v0.14-end
 };
