@@ -121,7 +121,8 @@ function dropLink() {
   if (!link) return;
   try { link.t.disconnect(); } catch (e) { /* already closed */ }
   link = null;
-  if ($('deviceStatus')) setConnected(false, t('Not connected'));
+  // Dec 2 2026: "it says not connected while the device records or syncs": say it is normal and comes back alone.
+  if ($('deviceStatus')) setConnected(false, t('Not reachable right now (the device may be recording or sending). The planner tries again by itself every 10 seconds while it is open.'));
 }
 // When the iPad wakes up or changes network, an open connection to the relay may be dead without knowing it:
 // start fresh next time (unless a sync is running right now).
@@ -537,6 +538,8 @@ async function quietLink() {
     await l.setTime().catch((e) => console.warn('Device clock not set this time:', e.message));
     link = l;
     transport.onDisconnect = () => { if (link === l) link = null; };
+    // The automatic check reached the device: say so on the Device page (before, it kept showing "Not connected").
+    if ($('deviceStatus')) setConnected(true, t('Connected. The planner checks the device by itself every 10 seconds while it is open.'));
     return l;
   } catch (error) {
     transport.disconnect();

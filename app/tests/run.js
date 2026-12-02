@@ -763,5 +763,18 @@ console.log('\nv0.14.8: the week goes to the device before voice notes (Dec 2 20
     dev.schedule.length === 1 && got.length === wav.length && got.every((b, i) => b === wav[i]) && dev.log.indexOf('SCHEDULE_START') > dev.log.indexOf('NOTE_BATCH'));
 }
 
+console.log('\nv0.14.9: no restart loop on the iPad, clear device status (Dec 2 2026)');
+{
+  const fs = await import('node:fs');
+  const notes = fs.readFileSync(new URL('../js/voice/notes.js', import.meta.url), 'utf8');
+  const ui = fs.readFileSync(new URL('../js/ui-device.js', import.meta.url), 'utf8');
+  check('a note cut off half way is tried at most 3 times in all, then waits for "Listen again" with the reason',
+    /n\.status === 'transcribing' && \(n\.tries \|\| 0\) < MAX_TRIES/.test(notes) && /all\.filter\(stuck\)/.test(notes) && !/n\.status === 'new' \|\| n\.status === 'transcribing'\n/.test(notes));
+  check('after the page stopped while understanding a note, this iPad uses the small speech model and says so',
+    /note\.status === 'transcribing' && ctx\.state\.settings\.speechModel !== LIGHT_MODEL/.test(notes) && /const LIGHT_MODEL = 'Xenova\/whisper-tiny\.en';/.test(notes));
+  check('the Device page says "connected" when the automatic check reaches the device, and that it retries by itself',
+    /setConnected\(true, t\('Connected\. The planner checks the device by itself every 10 seconds/.test(ui) && /setConnected\(false, t\('Not reachable right now/.test(ui));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

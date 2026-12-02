@@ -10,6 +10,7 @@ import { applyChange, findItem } from '../rules.js';
 import { uid } from '../store.js';
 import { parse } from './parser.js';
 import { transcribe } from './transcribe.js';
+import { toast } from '../ui-kit.js';
 import { parseReadCommand, readDayAloud, readWeekAloud } from '../ui-week.js';
 
 // ---------- storage ----------
@@ -237,10 +238,17 @@ function oneAtATime(job) {
   return run;
 }
 const MAX_TRIES = 3;
+const LIGHT_MODEL = 'Xenova/whisper-tiny.en';
 // What still needs work: new, cut off half way (the page was closed or the iPad slept), or failed less than
 // 3 times (e.g. the speech model could not download), tried again after a minute.
-const needsWork = (n) => !working.has(n.id) && (n.status === 'new' || n.status === 'transcribing'
+// Dec 2 2026 (iPad "keeps refreshing, then tries to understand it again"): a note cut off half way is also tried at
+// most 3 times in all. When iPadOS closed the page for memory while the note was being understood, trying again
+// for ever made a loop of restarts.
+const needsWork = (n) => !working.has(n.id) && (n.status === 'new'
+  || (n.status === 'transcribing' && (n.tries || 0) < MAX_TRIES)
   || (n.status === 'error' && (n.tries || 0) < MAX_TRIES && Date.now() - (n.triedAt || 0) > 60 * 1000));
+// Cut off 3 times: it stops and waits for "Listen again" (shown on the note), with the reason.
+const stuck = (n) => !working.has(n.id) && n.status === 'transcribing' && (n.tries || 0) >= MAX_TRIES;
 export const waitingToProcess = async () => (await allNotes()).filter(needsWork).length;
 
 export async function processNote(id) {
@@ -249,6 +257,13 @@ export async function processNote(id) {
   try {
     const note = await getNote(id);
     if (!note) return null;
+    // Still "being understood" from an earlier visit: the page stopped in the middle, almost always because
+    // iPadOS closed it to free memory. From now on this iPad uses the small speech model (about half the memory);
+    // it can be changed back in Settings → Voice.
+    if (note.status === 'transcribing' && ctx.state.settings.speechModel !== LIGHT_MODEL) {
+      commit({ ...ctx.state, settings: { ...ctx.state.settings, speechModel: LIGHT_MODEL, speechModelAuto: true } });
+      toast(t('This iPad ran low on memory while understanding a voice note, so the planner restarted. It now uses the small speech model (Settings → Voice).'), 8000);
+    }
     await updateNote(id, { status: 'transcribing', error: '', tries: (note.tries || 0) + 1, triedAt: Date.now() });
     let text;
     try {
@@ -306,7 +321,9 @@ export function processWaiting(onEach) {
     const done = [];
     do {
       again = false;
-      const waiting = (await allNotes()).filter(needsWork).reverse();
+      const all = await allNotes();
+      for (const n of all.filter(stuck)) await updateNote(n.id, { status: 'error', error: t('Understanding this note stopped 3 times (the iPad ran low on memory). Press “Listen again” to try once more.') });
+      const waiting = all.filter(needsWork).reverse();
       for (const [i, n] of waiting.entries()) {
         onEach?.(n, i, waiting.length);
         done.push(await processNote(n.id));
