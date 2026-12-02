@@ -673,6 +673,27 @@ console.log('\nv0.14.1: the real device (ESP32-WROOM, Dec 2 2026)');
   check('schedule lines have the 4 fields the WROOM firmware reads', lines.length > 0 && lines.every((l) => l.split('|').length === 4));
 }
 
+console.log('\n"Hey Cal": sound smoothed before 48 kHz → 16 kHz (Dec 2 2026)');
+{
+  const { To16k, to16k } = await import('../js/voice/wakeword-core.js');
+  const tone = (hz, rate, secs = 1) => Float32Array.from({ length: rate * secs }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
+  const level = (a) => { const m = a.subarray(2000, a.length - 2000); return Math.sqrt(m.reduce((s, v) => s + v * v, 0) / m.length); };
+  const voice = level(to16k(tone(1000, 48000), 48000)), hiss = level(to16k(tone(12000, 48000), 48000));
+  check('a 1 kHz voice tone keeps its loudness', Math.abs(voice / (0.5 * 32767 / Math.SQRT2) - 1) < 0.02, String(voice));
+  check('a 12 kHz hiss tone (above what 16 kHz can hold) is removed, not folded into the voice range', hiss < voice * 0.01, String(hiss / voice));
+  check('one second at 48 kHz gives one second at 16 kHz', Math.abs(to16k(tone(1000, 48000), 48000).length - 16000) <= 1);
+  check('44.1 kHz works too', Math.abs(to16k(tone(1000, 44100), 44100).length - 16000) <= 1 && Math.abs(level(to16k(tone(1000, 44100), 44100)) / voice - 1) < 0.02);
+  check('16 kHz sound passes through unchanged', to16k(Float32Array.of(0.5, -1), 16000).join() === [0.5 * 32767, -32767].join());
+  // The microphone gives 4096-sample blocks: the blocks must join exactly as if it were one recording.
+  const whole = tone(440, 48000).map((v, i) => v + 0.2 * Math.sin(i * 0.9));
+  const stream = new To16k(48000), parts = [];
+  for (let o = 0; o < whole.length; o += 4096) parts.push(...stream.push(whole.subarray(o, o + 4096)));
+  const once = to16k(whole, 48000);
+  check('sound blocks join without clicks (same as one recording)', parts.length > 15900 && parts.every((v, i) => Math.abs(v - once[i]) < 0.01));
+  const wake = readFileSync(new URL('../js/voice/wakeword.js', import.meta.url), 'utf8');
+  check('the microphone uses one smoothing per start, kept between blocks', /new To16k\(ac\.sampleRate\)/.test(wake) && /resample\.push\(/.test(wake));
+}
+
 console.log('\nv0.14.6: device check, slow device answers, quiet device notes (Dec 2 2026)');
 {
   const fs = await import('node:fs');

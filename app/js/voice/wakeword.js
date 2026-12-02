@@ -15,7 +15,7 @@
 import { ctx, commit } from '../context.js';
 import { $, toast } from '../ui-kit.js';
 import { t } from '../i18n.js';
-import { WakeWordDetector, CHUNK, to16k } from './wakeword-core.js';
+import { WakeWordDetector, CHUNK, To16k } from './wakeword-core.js';
 import { getMic, releaseMic } from './mic.js';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
@@ -123,7 +123,8 @@ async function startListening_() {
     const ac = sound.ac;
     const source = ac.createMediaStreamSource(stream);
     const node = ac.createScriptProcessor(4096, 1, 1); // same method as the voice recorder (works on every iPad browser)
-    node.onaudioprocess = (e) => { if (!paused && detector) feed(to16k(e.inputBuffer.getChannelData(0), ac.sampleRate)); };
+    const resample = new To16k(ac.sampleRate); // smoothed, blocks joined (wakeword-core.js, Dec 2 2026)
+    node.onaudioprocess = (e) => { if (!paused && detector) feed(resample.push(e.inputBuffer.getChannelData(0))); };
     source.connect(node);
     node.connect(ac.destination); // silent output; needed for the browser to run it
     audio = { stream, ctx: ac, node, source };
