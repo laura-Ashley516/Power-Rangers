@@ -65,11 +65,19 @@ async function run(mode, fn, retry = true) {
 
 const listeners = new Set();
 export function onNotesChanged(fn) { listeners.add(fn); }
-const changed = () => listeners.forEach((fn) => fn());
+// Dec 2 2026 (iPad lag and restarts): lists and counts no longer carry every note's audio. The list is read once,
+// without the sound, and kept until a note changes (or 30 s, for another tab). The sound is read with getNote(id),
+// one note at a time, only when it is played or understood.
+let listCache = null;
+const changed = () => { listCache = null; listeners.forEach((fn) => fn()); };
 
 export async function allNotes() {
-  const notes = await run('readonly', (s) => s.getAll());
-  return (notes || []).sort((a, b) => (b.recordedAt || b.receivedAt) - (a.recordedAt || a.receivedAt));
+  if (listCache && Date.now() - listCache.at < 30000) return listCache.notes.map((n) => ({ ...n }));
+  const notes = (await run('readonly', (s) => s.getAll())) || [];
+  const light = notes.map(({ bytes, ...meta }) => ({ ...meta, size: bytes?.byteLength || 0 }))
+    .sort((a, b) => (b.recordedAt || b.receivedAt) - (a.recordedAt || a.receivedAt));
+  listCache = { at: Date.now(), notes: light };
+  return light.map((n) => ({ ...n }));
 }
 export const getNote = (id) => run('readonly', (s) => s.get(id));
 export const hasDeviceNote = async (key) => !!key && (await allNotes()).some((n) => n.deviceKey === key);

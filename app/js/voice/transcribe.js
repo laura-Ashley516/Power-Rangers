@@ -9,6 +9,8 @@
 // soft voice on it stayed under 0.004, so the note was thrown away as "silent". The device mic's own hiss is far lower.
 const SILENCE_WINDOW_RMS = 0.002;
 
+import { louderGain } from './wav.js';
+
 let worker = null;
 let nextId = 1;
 // Dec 2 2026 (iPad restarts and lag): the speech model uses several hundred MB while loaded. It is let go one
@@ -117,12 +119,12 @@ export const isSilent = (samples) => measure(samples).loudest < SILENCE_WINDOW_R
 
 // Quiet microphones: raise the volume so the loudest sound reaches about 90 % (at most x40, was x20 before Dec 2 2026,
 // for the quieter device recordings).
+// Dec 2 2026: from the speech, not the button clicks (wav.js louderGain), at most x40, clipped at full scale.
 export function normalize(samples) {
-  const { peak } = measure(samples);
-  if (peak <= 0 || peak >= 0.5) return samples;
-  const gain = Math.min(0.9 / peak, 40);
+  const gain = Math.min(40, louderGain(samples, 16000, 1) * 1);
+  if (gain <= 1.2) return samples;
   const out = new Float32Array(samples.length);
-  for (let i = 0; i < samples.length; i++) out[i] = samples[i] * gain;
+  for (let i = 0; i < samples.length; i++) out[i] = Math.max(-1, Math.min(1, samples[i] * gain));
   return out;
 }
 

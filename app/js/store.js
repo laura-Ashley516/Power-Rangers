@@ -293,6 +293,10 @@ export function migrate(raw) {
   if (s.settings.large && !raw.settings?.size) s.settings.size = 'large'; // old "Larger text" switch
   // v0.10: the more accurate speech model becomes the default once (she can still choose the small one).
   if (!s.settings.modelV10) { s.settings.speechModel = DEFAULT_SPEECH_MODEL; s.settings.modelV10 = true; }
+  // 0.14.10 (Dec 2 2026): 0.14.9 switched to the small speech model after the iPad restarted. The restarts came from
+  // the Voice notes page holding every note's sound (fixed), so the more accurate model comes back once.
+  if (s.settings.speechModelAuto && !s.settings.modelBack1410) { s.settings.speechModel = DEFAULT_SPEECH_MODEL; s.settings.speechModelAuto = false; }
+  s.settings.modelBack1410 = true;
   s.changeLog = Array.isArray(s.changeLog) ? s.changeLog : [];
   s.leftovers = Array.isArray(s.leftovers) ? s.leftovers : [];
   // v0.8.1: no energy tracking. Check-ins from older versions are deleted, not kept.

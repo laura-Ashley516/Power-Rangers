@@ -1193,5 +1193,9 @@ export const FR = {
   "Understanding this note stopped 3 times (the iPad ran low on memory). Press “Listen again” to try once more.": "La compréhension de cette note s’est arrêtée 3 fois (l’iPad a manqué de mémoire). Touchez « Écouter de nouveau » pour réessayer.",
   "Not reachable right now (the device may be recording or sending). The planner tries again by itself every 10 seconds while it is open.": "Injoignable pour l’instant (l’appareil enregistre ou envoie peut-être). Le planificateur réessaie tout seul toutes les 10 secondes tant qu’il est ouvert.",
   "Connected. The planner checks the device by itself every 10 seconds while it is open.": "Connecté. Le planificateur vérifie l’appareil tout seul toutes les 10 secondes tant qu’il est ouvert.",
+  // v0.14.10
+  "Play": "Écouter",
+  "This note has no sound.": "Cette note n’a pas de son.",
+  "The sound could not be played.": "Le son n’a pas pu être joué.",
   // v0.14-end
 };

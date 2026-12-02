@@ -117,18 +117,19 @@ export function disconnect() {
   setConnected(false, t('Not connected'));
 }
 // A quiet reset of the connection (background work): no message, the next talk connects again.
-function dropLink() {
+// say: change the Device page's status line (only when the device was missed several times in a row).
+function dropLink({ say = true } = {}) {
   if (!link) return;
   try { link.t.disconnect(); } catch (e) { /* already closed */ }
   link = null;
   // Dec 2 2026: "it says not connected while the device records or syncs": say it is normal and comes back alone.
-  if ($('deviceStatus')) setConnected(false, t('Not reachable right now (the device may be recording or sending). The planner tries again by itself every 10 seconds while it is open.'));
+  if (say && $('deviceStatus')) setConnected(false, t('Not reachable right now (the device may be recording or sending). The planner tries again by itself every 10 seconds while it is open.'));
 }
 // When the iPad wakes up or changes network, an open connection to the relay may be dead without knowing it:
 // start fresh next time (unless a sync is running right now).
 if (typeof window !== 'undefined') {
-  window.addEventListener('online', () => { if (!deviceBusy && useWifi()) dropLink(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !deviceBusy && useWifi()) dropLink(); });
+  window.addEventListener('online', () => { if (!deviceBusy && useWifi()) dropLink({ say: false }); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !deviceBusy && useWifi()) dropLink({ say: false }); });
 }
 
 // Keep the screen on during a sync: a web app pauses when the iPad goes to sleep.
@@ -638,6 +639,7 @@ async function collectNotes_(l, onProgress) {
 // and a note recorded on the device shows up within about 10 seconds (was 3 minutes, then 30 s; Nov 30 2026).
 const NOTE_CHECK_MS = 10 * 1000;
 let pickupStarted = false;
+let missedChecks = 0;
 export function startNotePickup() {
   if (pickupStarted) return;
   pickupStarted = true;
@@ -649,6 +651,7 @@ export function startNotePickup() {
           const l = await quietLink();
           if (!l || l.version < 1) return;
           const info = await l.hello();
+          missedChecks = 0; // the device answered
           // A new week (Sunday morning) or a change made while the device was off reaches it here too.
           l.info = info;
           await weekFirst(l); // the week before the notes
@@ -658,7 +661,10 @@ export function startNotePickup() {
           try { await collectNotes(l, (i, n, p) => showCopying({ i, n, p })); } finally { showCopying(null); wakeLock?.release?.().catch(() => {}); }
         } catch (error) {
           console.warn('Voice notes not picked up this time:', error.message);
-          dropLink(); // the next check starts a fresh connection
+          // The next check starts a fresh connection. A device busy recording or sending misses one or two checks:
+          // "Not reachable" is shown only after 3 misses in a row (about 30 s).
+          missedChecks++;
+          dropLink({ say: missedChecks >= 3 });
         }
       });
     }

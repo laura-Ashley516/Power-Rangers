@@ -9,7 +9,7 @@ import { parse } from '../js/voice/parser.js';
 import { SENTENCES, NOW } from './sentences.js';
 import { CLIENT_SENTENCES } from './sentences-client.js';
 import { FakeTransport, DeviceLink, splitMessage } from '../js/device.js';
-import { wavInfo, encodeImaAdpcmWav, toPlayableWav } from '../js/voice/wav.js';
+import { wavInfo, encodeImaAdpcmWav, toPlayableWav, louderGain, louder } from '../js/voice/wav.js';
 import { readFileSync } from 'node:fs';
 import { setLang } from '../js/i18n.js';
 setLang('en'); // the checks read the English messages
@@ -459,8 +459,12 @@ const unpacked = toPlayableWav(packed);
 const uinfo = wavInfo(unpacked.buffer);
 const restored = new Int16Array(unpacked.buffer, uinfo.data.offset, uinfo.data.size >> 1);
 check('unpacked note has the same length and rate', restored.length === original.length && uinfo.sampleRate === 8000, `${restored.length} vs ${original.length}`);
+// Since 0.14.10 the unpacked note is also made louder: compare after taking that gain back out.
+let dot = 0, rr = 0;
+for (let i = 0; i < original.length; i++) { dot += original[i] * restored[i]; rr += restored[i] ** 2; }
+const undoGain = rr ? dot / rr : 1;
 let sig = 0, err = 0;
-for (let i = 0; i < original.length; i++) { sig += original[i] ** 2; err += (original[i] - restored[i]) ** 2; }
+for (let i = 0; i < original.length; i++) { sig += original[i] ** 2; err += (original[i] - restored[i] * undoGain) ** 2; }
 const snr = 10 * Math.log10(sig / Math.max(1, err));
 check('unpacked audio is close to the original (signal-to-noise > 15 dB, normal for 4-bit speech audio)', snr > 15, snr.toFixed(1) + ' dB');
 console.log(`  ${pcmBuf.byteLength} bytes -> ${packed.byteLength} bytes, quality ${snr.toFixed(1)} dB`);
@@ -711,7 +715,7 @@ console.log('\nv0.14.6: device check, slow device answers, quiet device notes (D
   const got = await ql.until(['NOTES_END']);
   check('DeviceLink uses the transport’s own wait for each line', timedOut && got === 'NOTES_END|0');
   const tr = fs.readFileSync(new URL('../js/voice/transcribe.js', import.meta.url), 'utf8');
-  check('quiet device notes are not thrown away as silent (threshold 0.002, boost up to x40)', /SILENCE_WINDOW_RMS = 0\.002;/.test(tr) && /Math\.min\(0\.9 \/ peak, 40\)/.test(tr));
+  check('quiet device notes are not thrown away as silent (threshold 0.002, boost up to x40)', /SILENCE_WINDOW_RMS = 0\.002;/.test(tr) && /Math\.min\(40, louderGain\(samples, 16000, 1\)/.test(tr));
   const ui = fs.readFileSync(new URL('../js/ui-device.js', import.meta.url), 'utf8');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const steps = ['1. Wi-Fi setup', '2. Relay', '3. Device on the relay', '4. Device answers', '5. Device clock', '6. Week sent', '7. Voice notes on the device', '8. A voice note copied'];
@@ -774,6 +778,37 @@ console.log('\nv0.14.9: no restart loop on the iPad, clear device status (Dec 2 
     /note\.status === 'transcribing' && ctx\.state\.settings\.speechModel !== LIGHT_MODEL/.test(notes) && /const LIGHT_MODEL = 'Xenova\/whisper-tiny\.en';/.test(notes));
   check('the Device page says "connected" when the automatic check reaches the device, and that it retries by itself',
     /setConnected\(true, t\('Connected\. The planner checks the device by itself every 10 seconds/.test(ui) && /setConnected\(false, t\('Not reachable right now/.test(ui));
+}
+
+console.log('\nv0.14.10: Voice notes page light, device notes louder from the speech (Dec 2 2026)');
+{
+  const fs = await import('node:fs');
+  const inbox = fs.readFileSync(new URL('../js/voice/inbox.js', import.meta.url), 'utf8');
+  const notes = fs.readFileSync(new URL('../js/voice/notes.js', import.meta.url), 'utf8');
+  const ui = fs.readFileSync(new URL('../js/ui-device.js', import.meta.url), 'utf8');
+  check('the Voice notes page no longer copies every note’s sound: one Play button, one sound at a time, freed after',
+    !/<audio controls/.test(inbox) && !/audioUrl/.test(inbox) && /URL\.revokeObjectURL\(playerUrl\)/.test(inbox) && /data-play-note/.test(inbox));
+  check('note lists and counts leave the sound out (read once, kept until a note changes)',
+    /notes\.map\(\(\{ bytes, \.\.\.meta \}\)/.test(notes) && /const changed = \(\) => \{ listCache = null;/.test(notes));
+  check('"Not reachable" only after 3 missed checks in a row', /dropLink\(\{ say: missedChecks >= 3 \}\)/.test(ui) && /missedChecks = 0; \/\/ the device answered/.test(ui));
+  // Speech at 1 % of full scale with a loud click at the very end: the gain comes from the speech, not the click.
+  const rate = 16000, n = rate * 3, sp = new Int16Array(n);
+  for (let i = 0; i < n; i++) sp[i] = Math.round(330 * Math.sin(2 * Math.PI * 200 * i / rate));
+  for (let i = n - 800; i < n; i++) sp[i] = i % 2 ? 30000 : -30000; // button click in the last 50 ms
+  const g = louderGain(sp, rate);
+  const out = louder(sp, rate);
+  let mid = 0; for (let i = rate; i < 2 * rate; i++) mid = Math.max(mid, Math.abs(out[i]));
+  check('a quiet device note is made louder from the speech even with a loud click at the end (x30 max)', g > 25 && g <= 30 && mid > 9000);
+  const loud = new Int16Array(n).map((_, i) => Math.round(20000 * Math.sin(2 * Math.PI * 200 * i / rate)));
+  check('a note that is already loud is left as it is', louderGain(loud, rate) < 1.5);
+  // The device's ADPCM note becomes a louder 16-bit WAV for playing and understanding.
+  const adpcm = encodeImaAdpcmWav(Array.from(sp.subarray(0, n - 800)), rate);
+  const play = toPlayableWav(adpcm);
+  const pcm = new Int16Array(play.buffer, 44);
+  let pk = 0; for (const v of pcm) pk = Math.max(pk, Math.abs(v));
+  check('device notes are stored louder for playing (unpacked ADPCM → 16-bit WAV)', play.unpacked && pk > 9000);
+  const store = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
+  check('the more accurate speech model comes back once after the automatic switch of 0.14.9', /speechModelAuto && !s\.settings\.modelBack1410/.test(store));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

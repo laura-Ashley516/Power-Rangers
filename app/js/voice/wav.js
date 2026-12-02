@@ -112,11 +112,35 @@ export function pcmWav(samples, sampleRate) {
   return buf;
 }
 
-// Returns { buffer, mime } ready to store, play and transcribe.
+// Dec 2 2026: the device records quietly, and the loudest sound in a note is often the button's click at the start
+// or end. The gain is set from the speech: the 99.9th percentile of the sound, without the first 0.1 s and the last
+// 0.3 s, brought to 90 % (at most x30). The rare sounds above that are clipped instead of making the voice quiet.
+export function louderGain(samples, rate, full = 32767) {
+  const a = Math.floor(rate * 0.1), b = Math.max(a + 1, samples.length - Math.floor(rate * 0.3));
+  const n = b - a;
+  if (n < rate * 0.2) return 1;
+  const hist = new Uint32Array(1024);
+  for (let i = a; i < b; i++) hist[Math.min(1023, Math.floor(Math.abs(samples[i]) / full * 1024))]++;
+  let k = 1023, above = 0;
+  const allow = Math.floor(n * 0.001);
+  while (k > 0 && above + hist[k] <= allow) above += hist[k--];
+  const level = (k + 1) / 1024;
+  if (level <= 0) return 1;
+  return Math.max(1, Math.min(30, 0.9 / level));
+}
+export function louder(samples, rate) { // Int16Array → Int16Array
+  const g = louderGain(samples, rate);
+  if (g <= 1.2) return samples;
+  const out = new Int16Array(samples.length);
+  for (let i = 0; i < samples.length; i++) out[i] = Math.max(-32768, Math.min(32767, Math.round(samples[i] * g)));
+  return out;
+}
+
+// Returns { buffer, mime } ready to store, play and transcribe. Device notes (IMA ADPCM) are unpacked and made louder.
 export function toPlayableWav(buffer) {
   const info = wavInfo(buffer);
   if (info && info.format === 0x11 && info.channels === 1) {
-    return { buffer: pcmWav(decodeImaAdpcm(buffer, info), info.sampleRate), mime: 'audio/wav', unpacked: true };
+    return { buffer: pcmWav(louder(decodeImaAdpcm(buffer, info), info.sampleRate), info.sampleRate), mime: 'audio/wav', unpacked: true };
   }
   return { buffer, mime: 'audio/wav', unpacked: false };
 }

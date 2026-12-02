@@ -7,7 +7,7 @@
 import { DAYS, PERIODS } from '../config.js';
 import { ctx, commit } from '../context.js';
 import { $, esc, toast } from '../ui-kit.js';
-import { allNotes, deleteNote, processNote, processWaiting, retryWithText, undoChange, pendingCount, confirmNote, confirmAll, confirmCount, doAnyway, waitingToProcess } from './notes.js';
+import { allNotes, getNote, deleteNote, processNote, processWaiting, retryWithText, undoChange, pendingCount, confirmNote, confirmAll, confirmCount, doAnyway, waitingToProcess } from './notes.js';
 import { renderResults } from './recorder.js';
 import { t, fmtDate, fmtTime } from '../i18n.js';
 
@@ -18,11 +18,32 @@ const STATUS_TEXT = {
 const when = (at) => `${fmtDate(new Date(at), { weekday: 'short' })} ${fmtTime(new Date(at))}`;
 const statusText = (st) => t(STATUS_TEXT[st] || st);
 
-function audioUrl(note) {
-  return URL.createObjectURL(new Blob([note.bytes], { type: note.mime || 'audio/wav' }));
+// Dec 2 2026: one shared player. Before, every note's sound was copied into the page at every redraw and never let
+// go, which filled the iPad's memory and made it restart when Voice notes was opened.
+const playButton = (n) => `<button type="button" class="small" data-play-note="${n.id}">${t('Play')}</button>`;
+let player = null, playerUrl = null, playingBtn = null;
+function stopPlaying() {
+  if (player) { player.pause(); player.removeAttribute('src'); player.load(); }
+  if (playerUrl) { URL.revokeObjectURL(playerUrl); playerUrl = null; }
+  if (playingBtn) { playingBtn.textContent = t('Play'); playingBtn = null; }
+}
+async function playNote(btn) {
+  const same = playingBtn === btn;
+  stopPlaying();
+  if (same) return;
+  const note = await getNote(btn.dataset.playNote);
+  if (!note?.bytes) { toast(t('This note has no sound.')); return; }
+  player = player || Object.assign(document.createElement('audio'), { preload: 'auto' });
+  playerUrl = URL.createObjectURL(new Blob([note.bytes], { type: note.mime || 'audio/wav' }));
+  player.src = playerUrl;
+  player.onended = stopPlaying;
+  playingBtn = btn;
+  btn.textContent = t('Stop');
+  try { await player.play(); } catch (e) { stopPlaying(); toast(t('The sound could not be played.')); }
 }
 
 export async function renderVoiceView() {
+  stopPlaying();
   renderChangeLog();
   const notes = await allNotes();
   // Notes understood and waiting for her OK: one "Yes, do it" each, and "Do them all" (client decision, Nov 2026).
@@ -39,7 +60,7 @@ export async function renderVoiceView() {
   $('toSortList').innerHTML = toSort.length ? toSort.map((n) => `
     <article class="note-card">
       <div class="note-head"><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong><span class="badge">${statusText(n.status)}</span></div>
-      <audio controls preload="none" src="${audioUrl(n)}"></audio>
+      ${playButton(n)}
       ${n.error ? `<p class="muted">${esc(n.error)}</p>` : ''}
       ${renderResults((n.results || []).filter((r) => !r.ok))}
       <div class="field"><label for="fix-${n.id}">${t('Words (fix them if needed)')}</label><input id="fix-${n.id}" value="${esc(n.transcript || '')}" placeholder="${esc(t('e.g. Add dentist on Friday morning'))}"></div>
@@ -51,7 +72,7 @@ export async function renderVoiceView() {
       <div><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong> <span class="badge">${statusText(n.status)}</span>
       <p class="muted">${n.transcript ? '“' + esc(n.transcript) + '”' : t('No words yet.')}</p>
       ${n.status === 'repeat' ? `<p class="muted">${t('You already asked for this in an earlier note, so it was not done twice.')}</p>` : ''}</div>
-      <div class="row"><audio controls preload="none" src="${audioUrl(n)}"></audio>${n.status === 'repeat' ? `<button class="small" data-anyway="${n.id}">${t('Do it anyway')}</button>` : ''}${n.status === 'error' ? `<button class="small" data-reprocess="${n.id}">${t('Listen again')}</button>` : ''}<button class="small danger" data-delete-note="${n.id}">${t('Delete')}</button></div>
+      <div class="row">${playButton(n)}${n.status === 'repeat' ? `<button class="small" data-anyway="${n.id}">${t('Do it anyway')}</button>` : ''}${n.status === 'error' ? `<button class="small" data-reprocess="${n.id}">${t('Listen again')}</button>` : ''}<button class="small danger" data-delete-note="${n.id}">${t('Delete')}</button></div>
     </article>`).join('') : `<p class="empty-state">${t('No voice notes yet. Use “Voice note” at the top, or record on the reminder device.')}</p>`;
   // Only the parts that have something are shown; with nothing yet, the page is one sentence (calm-ux Dec 2:
   // four empty boxes said "nothing" four times).
@@ -137,6 +158,8 @@ export async function processAll() {
 
 // Clicks on the voice page and banner. Returns true when handled.
 export function handleVoiceClick(e, showView) {
+  const play = e.target.closest('[data-play-note]');
+  if (play) { playNote(play); return true; }
   const one = e.target.closest('[data-confirm-note]');
   if (one) { one.disabled = true; confirmNote(one.dataset.confirmNote).then((n) => { toast(n?.status === 'applied' ? t('Done.') : t('Done, except what I could not place (see “To sort”).')); refreshWaiting(); renderVoiceView(); }); return true; }
   const all = e.target.closest('[data-confirm-all]');
