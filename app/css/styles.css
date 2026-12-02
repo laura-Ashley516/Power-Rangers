@@ -1013,11 +1013,20 @@ button.round { min-width: 48px; padding: 0; }
 /* v0.14 (Dec 2 2026): a phone uses a slightly smaller text scale, so a whole week fits and it looks tidy.
    Every size follows the base, and the person's own choice (Small … Extra large) still steps it up or down. */
 @media (max-width: 599px) {
-  html[data-size="small"] { --base: 13.5px; }
-  html[data-size="standard"], :root:not([data-size]) { --base: 15px; }
-  html[data-size="large"] { --base: 17px; }
-  html[data-size="xlarge"] { --base: 19px; }
-  .top-date strong { font-size: 1.2em; }
+  html[data-size="small"] { --base: 13px; }
+  html[data-size="standard"], :root:not([data-size]) { --base: 14px; }
+  html[data-size="large"] { --base: 16px; }
+  html[data-size="xlarge"] { --base: 18px; }
+  /* Four sizes only on a phone (mobile UI guide: at most 4): small 0.88, body 1, section 1.15, page title 1.3. */
+  :root { --fs-s: .88em; --fs-card: .88em; --fs-m: 1em; --fs-l: 1.15em; --fs-xl: 1.15em; --fs-xxl: 1.3em; --fs-num: 1.15em; }
+  .top-date strong { font-size: 1.15em; }
+  .top-now, .top-period { font-size: 1em; }
+  .navbtn { font-size: 12px; }
+  .cal-phone .activity-name { font-size: .9em; }
+  .pw-day .day-num { font-size: 1.15em; }
+  .viewhead h2, .day-head h2 { font-size: var(--fs-xxl); }
+  h3 { font-size: var(--fs-l); }
+  button, .btn { font-size: 1em; }
 }
 
 /* v0.14 Settings (Dec 2 2026): grouped, two columns on a wide screen, rare lists folded.
@@ -1090,3 +1099,8 @@ body[data-theme="dim"] .set-h .i { color: var(--accent); }
   .toast span { flex: 1 1 100%; line-height: 1.4; }
   .toast button { flex: 1 1 0; }
 }
+
+/* Settings → Voice: what listening is doing now, and why it stopped (v0.14.3). */
+.wake-status { margin-top: 6px; font-weight: 600; color: var(--ink) !important; }
+.wake-status:empty { display: none; }
+.wake-status.warn { color: var(--high-ink) !important; }

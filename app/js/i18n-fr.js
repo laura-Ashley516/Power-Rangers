@@ -1143,5 +1143,8 @@ export const FR = {
   "You can practise any time in Help.": "Vous pouvez vous exercer quand vous voulez dans l’Aide.",
   "free": "libre",
   "Your week goes to the device by itself a few seconds after each change, while the planner is open. Sync now does it at once and collects voice notes.": "Votre semaine part vers l’appareil toute seule quelques secondes après chaque changement, quand le planificateur est ouvert. « Synchroniser » le fait tout de suite et récupère les notes vocales.",
+  "Listening could not start, so it is off. The reason is in Settings → Voice.": "L’écoute n’a pas pu démarrer, elle est donc arrêtée. La raison est dans Réglages → Voix.",
+  "Not listening. Last try: {reason}": "Pas à l’écoute. Dernier essai : {reason}",
+  "The microphone is not allowed for the planner.": "Le microphone n’est pas autorisé pour le planificateur.",
   // v0.14-end
 };

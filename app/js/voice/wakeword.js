@@ -97,37 +97,44 @@ function openSound() {
   return { ac, resumed };
 }
 
-async function startAudio({ ac, resumed }) {
-  await resumed;
-  if (ac.state !== 'running') { // iPad without a tap: sound is held, so nothing would be heard
-    ac.close?.();
-    throw Object.assign(new Error('needs a tap'), { name: 'NeedsTap' });
-  }
-  let stream;
-  try { stream = await getMic(); } catch (e) { ac.close?.(); throw e; }
-  const source = ac.createMediaStreamSource(stream);
-  const node = ac.createScriptProcessor(4096, 1, 1); // same method as the voice recorder (works on every iPad browser)
-  node.onaudioprocess = (e) => { if (!paused && detector) feed(to16k(e.inputBuffer.getChannelData(0), ac.sampleRate)); };
-  source.connect(node);
-  node.connect(ac.destination); // silent output; needed for the browser to run it
-  audio = { stream, ctx: ac, node, source };
-}
+let lastError = ''; // why listening could not start, shown in Settings → Voice (Dec 2 2026: on the iPad it failed
+                    // with no visible reason, so nobody could tell what was wrong)
 
 let starting = null;
 export function startListening() {
   starting = starting || startListening_().finally(() => { starting = null; renderIndicator(); });
   return starting;
 }
+// v0.14.3 (Dec 2 2026), the iPad order: everything that needs her tap starts AT ONCE, inside the tap — the sound
+// context and the microphone question — and the slow part (loading the Hey Cal models, 2–5 s) comes after, while
+// the microphone already runs. Before, the microphone was asked for only after the models had loaded, when the
+// iPad no longer counted it as her tap, and starting the microphone could pause the sound with nothing resuming it.
 async function startListening_() {
   if (audio) { paused = false; renderIndicator(); return true; }
-  if (!navigator.mediaDevices?.getUserMedia) { toast(t('This browser cannot listen for the wake word.')); return false; }
-  const sound = openSound(); // first, while the tap still counts
+  if (!navigator.mediaDevices?.getUserMedia) { lastError = t('This browser cannot listen for the wake word.'); toast(lastError); return false; }
+  const sound = openSound();          // 1. inside the tap
+  const micAsk = getMic();            // 2. inside the tap too (one shared microphone, mic.js)
+  micAsk.catch(() => {});             // handled below
+  lastError = '';
   try {
     renderIndicator(t('Getting ready…'));
+    let stream;
+    try { stream = await micAsk; } catch (e) { sound.ac.close?.(); throw e; }
+    const ac = sound.ac;
+    const source = ac.createMediaStreamSource(stream);
+    const node = ac.createScriptProcessor(4096, 1, 1); // same method as the voice recorder (works on every iPad browser)
+    node.onaudioprocess = (e) => { if (!paused && detector) feed(to16k(e.inputBuffer.getChannelData(0), ac.sampleRate)); };
+    source.connect(node);
+    node.connect(ac.destination); // silent output; needed for the browser to run it
+    audio = { stream, ctx: ac, node, source };
+    // 3. iPadOS may pause the sound when the microphone starts: ask once more. If it still waits, the next tap
+    //    anywhere starts it ("Tap to start listening", the unlock handler below).
+    await sound.resumed;
+    if (ac.state !== 'running') await ac.resume().catch(() => {});
+    needsResume = ac.state !== 'running';
+    // 4. The models (sound already flows; nothing is listened for until they are ready).
     await loadDetector();
-    await startAudio(sound);
-    // Turned off while it was getting ready: stop again at once.
-    if (!ctx.state.settings.wakeWord) { stopListening(); return false; }
+    if (!ctx.state.settings.wakeWord) { stopListening(); return false; } // turned off while it was getting ready
     paused = !!$('modalRoot')?.innerHTML.trim(); // a window is open (e.g. the voice note): wait until it closes
     needsTap = false;
     blocked = false;
@@ -136,15 +143,16 @@ async function startListening_() {
   } catch (e) {
     if (!audio && sound.ac.state !== 'closed') sound.ac.close?.().catch?.(() => {});
     stopListening();
-    // iPad: sound can only start after a tap; the label then says "Tap to start listening".
-    needsTap = e?.name === 'NeedsTap' && ctx.state.settings.wakeWord;
     blocked = e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+    needsTap = false;
+    lastError = blocked ? t('The microphone is not allowed for the planner.') : `${e?.name || 'Error'}: ${e?.message || e}`;
+    console.warn('Hey Cal could not start:', e);
     if (blocked) toast(t('The microphone is blocked for the planner. Help shows how to allow it (Safari: “aA” → Website Settings → Microphone → Allow).'), 9000);
-    else if (!needsTap && ctx.state.settings.wakeWord) {
-      // Anything else (no internet the first time, an old iPad…): the switch goes back to off, so it never says
-      // "on" while nothing listens.
+    else if (ctx.state.settings.wakeWord) {
+      // Anything else: the switch goes back to off, so it never says "on" while nothing listens, and the reason
+      // stays written under the switch in Settings.
       commit({ ...ctx.state, settings: { ...ctx.state.settings, wakeWord: false } });
-      toast(t('Listening could not start, so it is off. Try again later with internet on.'), 8000);
+      toast(t('Listening could not start, so it is off. The reason is in Settings → Voice.'), 8000);
     }
     renderIndicator();
     return false;
@@ -197,7 +205,12 @@ function renderIndicator(text) {
   el.classList.toggle('on', on);
   el.classList.toggle('live', on && !!audio && !paused && !needsResume);
   // Settings → Voice says the word that really works (review Dec 2: it said "Hey Cal" while the test word was on).
-  const title = $('wakeTitle'), about = $('wakeText');
+  const title = $('wakeTitle'), about = $('wakeText'), status = $('wakeStatus');
+  if (status) {
+    // In Settings, under the switch: what is happening now, in words (and why, when it could not start).
+    status.textContent = on ? el.querySelector('.wake-text').textContent : lastError ? t('Not listening. Last try: {reason}', { reason: lastError }) : '';
+    status.classList.toggle('warn', !!lastError || blocked);
+  }
   if (title) title.textContent = t('Listen for “{word}”', w);
   if (about) about.textContent = `${t('Say “{word}” and a voice note starts.', w)} ${t('Works only while the planner is open and on screen. Understood on this iPad, nothing is sent online.')}${plain ? ' ' + t('“Hey Cal” is still being trained; until then the word is “{word}”.', w) : ''}`;
 }
