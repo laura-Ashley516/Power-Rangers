@@ -673,5 +673,30 @@ console.log('\nv0.14.1: the real device (ESP32-WROOM, Dec 2 2026)');
   check('schedule lines have the 4 fields the WROOM firmware reads', lines.length > 0 && lines.every((l) => l.split('|').length === 4));
 }
 
+console.log('\nv0.14.6: device check, slow device answers, quiet device notes (Dec 2 2026)');
+{
+  const fs = await import('node:fs');
+  const wifiSrc = fs.readFileSync(new URL('../js/device-wifi.js', import.meta.url), 'utf8');
+  check('over Wi-Fi the app waits 15 s for hello and for each line (the device code of Dec 2 could take longer than 6 s)', /this\.helloTimeout = 15000;/.test(wifiSrc) && /this\.lineTimeout = 15000;/.test(wifiSrc));
+  // A line that comes after the transport's wait is a timeout; one that comes before is read.
+  const slow = { lineTimeout: 80, send: async () => {} };
+  const sl = new DeviceLink(slow);
+  setTimeout(() => sl.push('LATE'), 200);
+  let timedOut = false;
+  try { await sl.read(); } catch (e) { timedOut = /did not answer/.test(e.message); }
+  const quick = { lineTimeout: 400, send: async () => {} };
+  const ql = new DeviceLink(quick);
+  setTimeout(() => ql.push('NOTES_END|0'), 150);
+  const got = await ql.until(['NOTES_END']);
+  check('DeviceLink uses the transport’s own wait for each line', timedOut && got === 'NOTES_END|0');
+  const tr = fs.readFileSync(new URL('../js/voice/transcribe.js', import.meta.url), 'utf8');
+  check('quiet device notes are not thrown away as silent (threshold 0.002, boost up to x40)', /SILENCE_WINDOW_RMS = 0\.002;/.test(tr) && /Math\.min\(0\.9 \/ peak, 40\)/.test(tr));
+  const ui = fs.readFileSync(new URL('../js/ui-device.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const steps = ['1. Wi-Fi setup', '2. Relay', '3. Device on the relay', '4. Device answers', '5. Device clock', '6. Week sent', '7. Voice notes on the device', '8. A voice note copied'];
+  check('the device check has its 8 steps, a result list and "Copy the results"', steps.every((x) => ui.includes(`t('${x}')`)) && html.includes('id="wifiChecks"') && html.includes('id="wifiCopy"'));
+  check('Sync still asks the device when the relay says "offline" (that can be an old message)', /transport\.deviceOnline === false\) transport\.helloTimeout = 8000;/.test(ui));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

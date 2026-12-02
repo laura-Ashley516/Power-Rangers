@@ -227,7 +227,8 @@ export class DeviceLink {
     for (const p of pieces) await this.t.send(p);
   }
 
-  read(timeout = 3000) {
+  // How long to wait for a line: 3 s, or the transport's own wait (Wi-Fi: longer, see MqttTransport.lineTimeout).
+  read(timeout = this.t.lineTimeout || 3000) {
     if (this.lines.length) return Promise.resolve(this.lines.shift());
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this.waiter = null; reject(new Error('The device did not answer in time.')); }, timeout);
@@ -236,7 +237,7 @@ export class DeviceLink {
   }
 
   // Read lines until one starts with one of the prefixes (or is an error).
-  async until(prefixes, timeout = 3000) {
+  async until(prefixes, timeout = this.t.lineTimeout || 3000) {
     for (;;) {
       const line = await this.read(timeout);
       if (line.startsWith('ERR|')) throw new Error('Device error: ' + line);
@@ -315,7 +316,7 @@ export class DeviceLink {
     const n = Number(start.split('|')[1]);
     const out = [];
     for (;;) {
-      const line = await this.read(3000);
+      const line = await this.read();
       if (line.startsWith('BACKUP_END')) break;
       if (line.startsWith('B|')) out.push(line.slice(2));
     }

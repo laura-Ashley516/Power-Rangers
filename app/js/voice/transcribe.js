@@ -5,7 +5,9 @@
 
 // A clip is treated as silent when even its loudest 50 ms stays below this level
 // (Whisper invents words from silence, so silent clips are not sent to it).
-const SILENCE_WINDOW_RMS = 0.004;
+// Dec 2 2026: 0.004 → 0.002 (about -54 dB). The device's newer code records 4 times quieter (MIC_SHIFT 16), and a
+// soft voice on it stayed under 0.004, so the note was thrown away as "silent". The device mic's own hiss is far lower.
+const SILENCE_WINDOW_RMS = 0.002;
 
 let worker = null;
 let nextId = 1;
@@ -109,11 +111,12 @@ export function measure(samples) {
 
 export const isSilent = (samples) => measure(samples).loudest < SILENCE_WINDOW_RMS;
 
-// Quiet microphones: raise the volume so the loudest sound reaches about 90 % (at most x20).
-function normalize(samples) {
+// Quiet microphones: raise the volume so the loudest sound reaches about 90 % (at most x40, was x20 before Dec 2 2026,
+// for the quieter device recordings).
+export function normalize(samples) {
   const { peak } = measure(samples);
   if (peak <= 0 || peak >= 0.5) return samples;
-  const gain = Math.min(0.9 / peak, 20);
+  const gain = Math.min(0.9 / peak, 40);
   const out = new Float32Array(samples.length);
   for (let i = 0; i < samples.length; i++) out[i] = samples[i] * gain;
   return out;

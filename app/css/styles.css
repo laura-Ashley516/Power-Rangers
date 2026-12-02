@@ -1104,3 +1104,16 @@ body[data-theme="dim"] .set-h .i { color: var(--accent); }
 .wake-status { margin-top: 6px; font-weight: 600; color: var(--ink) !important; }
 .wake-status:empty { display: none; }
 .wake-status.warn { color: var(--high-ink) !important; }
+
+/* Device check (Dec 2 2026): one line per step, a mark AND a word-level color (never color alone). */
+.check-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.check-list li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
+.check-list li p { margin: 2px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.check-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; }
+.check-ok .check-mark { background: var(--easy); color: var(--easy-ink); }
+.check-warn .check-mark { background: var(--mod); color: var(--mod-ink); }
+.check-fail { border-color: var(--high-mark); }
+.check-fail .check-mark { background: var(--high); color: var(--high-ink); }
+.check-skip .check-mark { background: var(--surface-2); color: var(--muted); }
+#wifiCopy { margin-top: 10px; }
+.check-copy { width: 100%; min-height: 160px; margin-top: 10px; font: inherit; }

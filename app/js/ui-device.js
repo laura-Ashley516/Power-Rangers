@@ -3,7 +3,7 @@
 //
 // Track: B - Data + device
 
-import { MAX_DEVICE_ACTIVITIES } from './config.js';
+import { MAX_DEVICE_ACTIVITIES, APP_VERSION } from './config.js';
 import { ctx, commit } from './context.js';
 import { BleTransport, FakeTransport, DeviceLink } from './device.js';
 import { MqttTransport, newPairingCode, normalizeCode, topicId } from './device-wifi.js';
@@ -13,7 +13,7 @@ import { $, esc, toast } from './ui-kit.js';
 import { scheduleFor } from './ui-week.js';
 import { saveNote, hasDeviceNote, waitingToProcess } from './voice/notes.js';
 import { warmUp } from './voice/transcribe.js';
-import { toPlayableWav, wavInfo, encodeImaAdpcmWav } from './voice/wav.js';
+import { toPlayableWav, wavInfo, encodeImaAdpcmWav, decodeImaAdpcm } from './voice/wav.js';
 import { processAll, renderVoiceView, updateCount, refreshWaiting, showCopying } from './voice/inbox.js';
 
 let link = null;
@@ -95,12 +95,9 @@ async function connectDevice() {
     $('deviceStatus').textContent = useWifi() ? t('Reaching the device over Wi-Fi…') : t('Searching for the reminder device…');
     await transport.connect();
     transport.onDisconnect = () => { link = null; setConnected(false, t('Device disconnected')); };
-    if (useWifi() && transport.deviceOnline === false) {
-      transport.disconnect();
-      setConnected(false, t('The device is offline'));
-      toast(t('The device is not on Wi-Fi right now. Switch it on (or press Sync on it) and try again.'), 5000);
-      return null;
-    }
+    // The relay says "offline": that can be an old message (Dec 2 2026), so ask once anyway, for a shorter time.
+    // If the device does not answer, hello() says it is offline and what to check.
+    if (useWifi() && transport.deviceOnline === false) transport.helloTimeout = 8000;
     link = new DeviceLink(transport);
     const hi = await link.hello();
     link.info = hi;
@@ -320,20 +317,140 @@ function saveWifi() {
   return wifi;
 }
 
+// ---------- Device check (Dec 2 2026): every step of the link, one line each ----------
+// "Make sure the test will let us know what's working and what's not": each step says ✓ / ! / ✗ in plain words and
+// what to look at next (the app, the relay, or the device's serial monitor). "Copy the results" puts them in a text.
+// It does what a Sync does (clock, this week), but leaves voice notes on the device: the planner collects them after.
+const MARK = { ok: '✓', warn: '!', fail: '✗', skip: '–' };
+let checkLog = [];
+function checkLine(state, title, detail = '') {
+  checkLog.push(`${MARK[state]} ${title}${detail ? ' — ' + detail : ''}`);
+  const li = document.createElement('li');
+  li.className = 'check-' + state;
+  li.innerHTML = `<span class="check-mark" aria-hidden="true">${MARK[state]}</span><div><strong>${esc(title)}</strong>${detail ? `<p>${esc(detail)}</p>` : ''}</div>`;
+  $('wifiChecks').append(li);
+}
+const secs = (ms) => (ms / 1000).toFixed(1);
+
+async function checkSteps(wifi) {
+  // 1. Setup
+  const code = normalizeCode(wifi.code);
+  if (!code || !wifi.broker) {
+    checkLine('fail', t('1. Wi-Fi setup'), !code ? t('No pairing code. Make one with “New code”, or type the device’s code.') : t('No relay address. Type the relay address from the relay account.'));
+    return false;
+  }
+  const id = await topicId(code);
+  checkLine('ok', t('1. Wi-Fi setup'), t('Channel: pwr/{id}/status. The device’s serial monitor must show the same STATUS_TOPIC line.', { id }));
+  // 2. Relay
+  const tr = new MqttTransport(wifi);
+  try {
+    let t0 = Date.now();
+    try { await tr.connect(); } catch (err) {
+      checkLine('fail', t('2. Relay'), t('Not reached: {error}', { error: t(err.message) }));
+      return false;
+    }
+    checkLine('ok', t('2. Relay'), t('Reached in {s} s.', { s: secs(Date.now() - t0) }));
+    // 3. What the relay knows about the device
+    const seen = tr.deviceOnline;
+    checkLine(seen === true ? 'ok' : 'warn', t('3. Device on the relay'), seen === true ? t('The relay says the device is online.')
+      : seen === false ? t('The relay says the device is offline (it was connected before, then went away). Asking it anyway.')
+        : t('The relay has never seen the device on this channel. Asking it anyway.'));
+    // 4. Hello
+    tr.helloTimeout = 20000;
+    const l = new DeviceLink(tr);
+    t0 = Date.now();
+    let info;
+    try { info = await l.hello(); } catch (err) {
+      checkLine('fail', t('4. Device answers'), seen === true
+        ? t('No answer in 20 s. The device is connected but not answering: it may be recording, or busy. On its serial monitor, a “Decrypted: HELLO|1” line means the message arrived.')
+        : t('No answer in 20 s. The device is not connected to this relay. On its serial monitor, look for “Secure MQTT connected!”. “MQTT connection failed” or “Broker host is not configured” means its relay address, username or password differs from this planner’s: type F on the device and enter them again.'));
+      return false;
+    }
+    const took = Date.now() - t0;
+    const about = t('Answered in {s} s: {name}, {n} activities, {m} voice notes waiting.', { s: secs(took), name: info.name || '?', n: info.scheduleCount, m: info.notesCount });
+    checkLine(took < 4000 ? 'ok' : 'warn', t('4. Device answers'), took < 4000 ? about : about + ' ' + t('Slow: the device code gets slower after each recording. Flash the fixed device code.'));
+    // 5. Clock
+    try { await l.setTime(); checkLine('ok', t('5. Device clock'), t('Set to this iPad’s time.')); } catch (err) {
+      checkLine('fail', t('5. Device clock'), t(err.message));
+    }
+    // 6. This week
+    if (isScheduleEmpty(scheduleFor(0)) && (info.scheduleCount || 0) > 0) {
+      checkLine('skip', t('6. Week sent'), t('Not sent: this planner’s week is empty and the device still has activities.'));
+    } else {
+      const lines = scheduleToLines(scheduleFor(0), { times: (l.version || 0) >= 2 }).slice(0, MAX_DEVICE_ACTIVITIES);
+      try {
+        t0 = Date.now();
+        await l.sendSchedule(lines);
+        commit({ ...ctx.state, deviceSync: { at: Date.now(), sig: weekSig() } });
+        checkLine('ok', t('6. Week sent'), t('The device saved {n} activities ({s} s). Its screen shows them.', { n: lines.length, s: secs(Date.now() - t0) }));
+      } catch (err) {
+        checkLine('fail', t('6. Week sent'), t(err.message));
+      }
+    }
+    // 7. Voice notes
+    let notes;
+    try {
+      t0 = Date.now();
+      notes = await l.listNotes();
+      const took7 = Date.now() - t0;
+      checkLine(took7 < 4000 ? 'ok' : 'warn', t('7. Voice notes on the device'), t('{n} waiting (list took {s} s).', { n: notes.length, s: secs(took7) }) + (took7 < 4000 ? '' : ' ' + t('Slow: the device code gets slower after each recording. Flash the fixed device code.')));
+    } catch (err) {
+      checkLine('fail', t('7. Voice notes on the device'), t(err.message));
+      return false;
+    }
+    // 8. One note copied (left on the device; the planner collects it by itself afterwards)
+    if (!notes.length) {
+      checkLine('skip', t('8. A voice note copied'), t('No note waiting. Hold the device’s record button, speak, let go, then check again.'));
+      return true;
+    }
+    try {
+      t0 = Date.now();
+      const bytes = await l.getNote(notes[0].id);
+      const info8 = wavInfo(bytes.buffer);
+      let seconds = '?', loud = null;
+      if (info8?.format === 0x11) {
+        const pcm = decodeImaAdpcm(bytes.buffer, info8);
+        seconds = secs(pcm.length / info8.sampleRate * 1000);
+        let peak = 0;
+        for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
+        loud = peak / 32768;
+      }
+      const base = t('Copied in {s} s: {d} s of audio, loudest sound {p} %.', { s: secs(Date.now() - t0), d: seconds, p: loud == null ? '?' : Math.round(loud * 100) });
+      checkLine(loud != null && loud < 0.03 ? 'warn' : 'ok', t('8. A voice note copied'),
+        base + ' ' + (loud != null && loud < 0.03 ? t('Very quiet: speak closer, or set MIC_SHIFT back to 14 on the device.') : t('It stays on the device until the planner collects it (within about 10 s).')));
+    } catch (err) {
+      checkLine('fail', t('8. A voice note copied'), t(err.message));
+      return false;
+    }
+    return true;
+  } finally { tr.disconnect(); }
+}
+
 async function testWifi() {
   const wifi = saveWifi();
   if (!wifi) return;
   const out = $('wifiStatus');
-  out.textContent = t('Testing…');
-  const tr = new MqttTransport(wifi);
-  try {
-    await tr.connect();
-    out.textContent = tr.deviceOnline === true ? t('Relay reached. The device is online: you can Sync now.')
-      : tr.deviceOnline === false ? t('Relay reached. The device is offline right now (switched off or not on Wi-Fi).')
-        : t('Relay reached. The device has not connected with this pairing code yet.');
-  } catch (err) {
-    out.textContent = err.message;
-  } finally { tr.disconnect(); }
+  $('wifiChecks').innerHTML = '';
+  $('wifiCopy').classList.add('hidden');
+  checkLog = [];
+  out.textContent = t('Checking… keep this screen open (up to a minute).');
+  await withDevice(async () => {
+    disconnect();
+    let ok = false;
+    try { ok = await checkSteps(wifi); } catch (err) { checkLine('fail', t('Check stopped'), friendlyError(err)); }
+    const bad = checkLog.filter((x) => x.startsWith(MARK.fail)).length, slow = checkLog.filter((x) => x.startsWith(MARK.warn)).length;
+    out.textContent = ok && !bad && !slow ? t('Everything works.') : bad || !ok ? t('Something does not work: see the line marked ✗.') : t('It works, with warnings: see the lines marked !.');
+    $('wifiCopy').classList.remove('hidden');
+  }, () => { out.textContent = t('The reminder device is busy. Try again in a moment.'); },
+  { onWait: () => { out.textContent = t('Getting your voice notes from the device first… one moment.'); } });
+}
+
+async function copyCheck() {
+  const text = [`Planner ${APP_VERSION} · ${new Date().toLocaleString()}`, ...checkLog].join('\n');
+  try { await navigator.clipboard.writeText(text); toast(t('Results copied. Paste them in a message.')); } catch (e) {
+    const area = document.createElement('textarea'); area.value = text; area.readOnly = true; area.className = 'check-copy';
+    $('wifiCopy').after(area); area.select();
+  }
 }
 
 export function wireConnection() {
@@ -347,6 +464,7 @@ export function wireConnection() {
   };
   $('wifiSave').onclick = () => { if (saveWifi()) { renderConnection(); toast(t('Wi-Fi setup saved.')); } };
   $('wifiTest').onclick = testWifi;
+  $('wifiCopy').onclick = copyCheck;
 }
 
 // ---------- Automatic copy of the planner on the device (v3) ----------

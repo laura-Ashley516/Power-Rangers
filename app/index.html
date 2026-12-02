@@ -127,8 +127,10 @@
     <div class="row" style="margin-top:12px"><div class="field"><label for="wifiCode">Pairing code (already on a device? type it here)</label><input id="wifiCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"></div></div>
     <div class="row" style="margin-top:8px"><div class="field"><label for="wifiBroker">Relay address (from the relay account, e.g. abc123.ala.us-east-1.emqxsl.com)</label><input id="wifiBroker" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abc123.ala.us-east-1.emqxsl.com"></div></div>
     <div class="row" style="margin-top:8px"><div class="field"><label for="wifiUser">Relay username</label><input id="wifiUser" autocomplete="off" spellcheck="false"></div><div class="field"><label for="wifiPass">Relay password</label><input id="wifiPass" type="password" autocomplete="off"></div></div>
-    <div class="row" style="margin-top:12px"><button id="wifiSave" class="primary">Save Wi-Fi setup</button><button id="wifiTest">Test the connection</button></div>
-    <p id="wifiStatus" class="notice" role="status">Not tested yet.</p></div>
+    <div class="row" style="margin-top:12px"><button id="wifiSave" class="primary">Save Wi-Fi setup</button><button id="wifiTest">Check the device, step by step</button></div>
+    <p id="wifiStatus" class="notice" role="status">Not checked yet. The check tries every step (relay, device, clock, week, voice notes) and says which one works.</p>
+    <ol id="wifiChecks" class="check-list" aria-live="polite"></ol>
+    <button id="wifiCopy" class="small hidden" type="button">Copy the results</button></div>
   <div class="panel" id="demoDevicePanel"><h3>Demo device (for testing)</h3><p class="muted">A pretend reminder device inside the app, so the team can test syncing and voice notes without the hardware. Turn it on in Settings.</p><div id="demoDeviceBody"></div></div>
 </section>
 <section id="settingsView" class="view hidden">

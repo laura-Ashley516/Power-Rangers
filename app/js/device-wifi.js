@@ -97,7 +97,12 @@ export class MqttTransport {
     this.connectFn = connectFn; // tests pass mqtt's connect directly
     this.name = 'Reminder device (Wi-Fi)';
     this.deviceOnline = null;   // null = the device never said
-    this.helloTimeout = 6000;   // the internet adds delay
+    // Dec 2 2026: 6 s → 15 s, and 15 s between lines (was 3 s). The device code of Dec 2 counts its notes by checking
+    // every note number it ever used, which takes longer after each recording: it answered after the app gave up
+    // ("online but did not answer", notes never arriving). The device fix makes it fast again; this keeps older
+    // device code working too.
+    this.helloTimeout = 15000;
+    this.lineTimeout = 15000;
     this.needsV1 = true;        // the first-try firmware has no Wi-Fi: no silent v0 fallback
     this.open = false;
   }
