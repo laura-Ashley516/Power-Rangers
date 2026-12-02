@@ -669,6 +669,7 @@ console.log('\nv0.14.1: the real device (ESP32-WROOM, Dec 2 2026)');
   check('an empty planner never overwrites a device that has activities', /isScheduleEmpty\(scheduleFor\(0\)\) && \(info\?\.scheduleCount \|\| 0\) > 0\) return false/.test(ui));
   check('the device clock is set on every new link', /l\.info = await l\.hello\(\);\s*\n\s*\/\/[^\n]*\n[^\n]*\n\s*await l\.setTime\(\)/.test(ui));
   const lines = scheduleToLines(exampleWeek().schedule);
+  check('a device note without a time is recognised by its audio, never deleted unsaved', /if \(n\.time && await hasDeviceNote\(deviceKey\)\)/.test(ui) && /FNV-1a/.test(ui));
   check('schedule lines have the 4 fields the WROOM firmware reads', lines.length > 0 && lines.every((l) => l.split('|').length === 4));
 }
 

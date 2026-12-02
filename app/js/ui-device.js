@@ -422,9 +422,12 @@ async function collectNotes(l, onProgress) {
   debugLog('[SYNC] Available notes:', notes);
   let collected = 0, failed = 0;
   for (const [i, n] of notes.entries()) {
-    const deviceKey = `${n.id}|${n.time}|${n.bytes}`;
+    // A note without a time (the WROOM firmware always sends 0, and every 5-second note has the same size) cannot be
+    // told apart by its number alone if the device ever starts numbering again: it is copied first and recognised
+    // by its content, so a new note is never deleted unsaved (review Dec 2 2026).
+    let deviceKey = `${n.id}|${n.time}|${n.bytes}`;
     try {
-      if (await hasDeviceNote(deviceKey)) {
+      if (n.time && await hasDeviceNote(deviceKey)) {
         debugLog(`[SYNC] Note ${n.id} is already on this iPad: only deleting it on the device`);
         await l.deleteNote(n.id);
         continue;
@@ -432,6 +435,16 @@ async function collectNotes(l, onProgress) {
       const t0 = Date.now();
       const bytes = await l.getNote(n.id, (p) => onProgress?.(i + 1, notes.length, Math.round(p * 100)));
       debugLog(`[SYNC] Note ${n.id} received, ${bytes.length} bytes in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+      if (!n.time) {
+        let h = 2166136261; // FNV-1a over the audio: the same recording always gives the same key
+        for (let k = 0; k < bytes.length; k++) { h ^= bytes[k]; h = Math.imul(h, 16777619) >>> 0; }
+        deviceKey = `${n.id}|0|${n.bytes}|${h.toString(16)}`;
+        if (await hasDeviceNote(deviceKey)) {
+          debugLog(`[SYNC] Note ${n.id} is already on this iPad (same audio): only deleting it on the device`);
+          await l.deleteNote(n.id);
+          continue;
+        }
+      }
       const audio = toPlayableWav(bytes.buffer);
       await saveNote({ source: 'device', bytes: audio.buffer, mime: audio.mime, recordedAt: n.time ? n.time * 1000 : Date.now(), deviceKey });
       collected++;

@@ -6,6 +6,8 @@ The Bluetooth and Wi-Fi messages must follow [docs/protocol.md](../docs/protocol
 
 > **Earlier sketches:** the first-try sketch (v0 protocol, display only) was removed from `main` by the team; the sketch below reuses its display code and look. The team's touch-screen sketch from `main` (ILI9341 + XPT2046 touch, Oct 23) is kept in [`device_sketch_v1/`](device_sketch_v1/) as a reference, renamed and with the client's name replaced (privacy rule: no names in the code, and the Bluetooth name is visible to anyone nearby).
 
+> **The device that is built (Dec 2 2026): [`WROOM_Planner_Integration/`](WROOM_Planner_Integration/)** (ESP32-WROOM, touch screen, microSD, INMP441 microphone, Wi-Fi). It is the team's uploaded zip with the record button on GPIO 13 added; see its README for how to test.
+
 ## The sketch: `pwr_device/`
 
 Arduino needs the folder name to match the `.ino` name, so open **`firmware/pwr_device/pwr_device.ino`** in the Arduino IDE. All the other files in the folder open as tabs.
