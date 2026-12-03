@@ -290,6 +290,13 @@ export function renderConnection() {
     : s.connection === 'wifi'
       ? t('Works in any browser, including Safari on iPad. The device must be switched on and connected to Wi-Fi.')
       : t('On iPad, open this planner in the Bluefy browser to use Bluetooth. On a laptop, use Chrome or Edge.');
+  // Dec 3 2026 (display only): a visitor without a device reads what it is, and the setup stays folded until
+  // opened. "Connect" and "Sync now" show once a Wi-Fi device is set up (before, they could only fail).
+  const ready = !!wifiReady();
+  const noDevice = !ready && !useDemo() && s.connection === 'wifi';
+  $('deviceIntro')?.classList.toggle('hidden', !noDevice);
+  $('deviceBadge')?.classList.toggle('hidden', noDevice);
+  document.querySelector('#deviceView .device-cols')?.classList.toggle('hidden', noDevice);
   const w = s.wifi || {};
   $('wifiCodeShow').textContent = normalizeCode(w.code) || '—';
   // For the team: the channel this code opens. The device prints the same "STATUS_TOPIC=pwr/…/status" line in its

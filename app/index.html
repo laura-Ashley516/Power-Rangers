@@ -47,6 +47,7 @@
 <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V5h11v2M9.5 5v14M7.5 19h4M14 12v-1.5h7V12M17.5 10.5V19M16 19h3"/></symbol>
 <symbol id="i-act" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 14h5"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4 3.5v-3.5h0a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></symbol>
 </svg>
 <div class="app">
 <!-- Round 3 (approved Nov 30 2026): the same 5 pages in the same order everywhere. 600 pt and wider (laptop, iPad
@@ -76,6 +77,7 @@
     <div class="calendar-nav"><h2 id="weekTitle" class="sr-only">My week</h2><button id="prevWeekBtn" class="round" aria-label="Previous week"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button><span id="weekRangeLabel" aria-live="polite">This week</span><button id="nextWeekBtn" class="round" aria-label="Next week"><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></button><button id="todayWeekBtn">This week</button></div>
     <div class="week-tools"><button id="undoBtn" type="button" disabled><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button><button id="printBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg><span>Print</span></button><button id="weekMoreBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Find</span><span id="moreCount" class="nav-count warn hidden"></span></button></div>
   </div>
+  <div id="homeHint"></div>
   <div id="voiceBanner" role="status" aria-live="polite"></div>
   <div id="reminderBanner" role="alert"></div>
   <div id="overloadAlerts" class="hidden"></div>
@@ -118,20 +120,21 @@
 </section>
 <section id="deviceView" class="view hidden">
   <div class="viewhead"><div><h2>Reminder device</h2><p>Send your week to the reminder device and collect its voice notes.</p></div><span id="deviceBadge" class="badge">Not connected</span></div>
+  <div class="panel device-intro hidden" id="deviceIntro"><h3>No reminder device? No problem.</h3><p>The planner works fully on its own. The reminder device is a small pocket screen our team built: it shows your day and records voice notes, and the planner keeps it up to date. If you have one, set it up below.</p></div>
   <div class="device-cols">
     <div class="panel"><h3>Connection</h3><select id="connectionSelect" class="hidden" aria-hidden="true" tabindex="-1"><option value="wifi">Wi-Fi</option></select><p class="muted" id="deviceHelp">Works in any browser, including Safari on iPad. The device must be switched on and connected to Wi-Fi.</p><div class="device-status"><span id="deviceDot" class="status-dot"></span><strong id="deviceStatus" role="status">Not connected</strong></div><div class="row" style="margin-top:14px"><button id="connectBtn" class="primary">Connect to device</button><button id="disconnectBtn" class="hidden">Disconnect</button></div><button id="syncBtn" class="primary" style="width:100%;margin-top:18px">Sync now</button><p id="syncStatus" class="notice" role="status">Your week goes to the device by itself a few seconds after each change, while the planner is open. Sync now does it at once and collects voice notes.</p></div>
   </div>
-  <div class="panel hidden" id="wifiPanel"><h3>Wi-Fi setup</h3><p class="muted">Done once. The planner and the device meet through an online relay (an MQTT broker). Only this planner and the paired device use the pairing code.</p>
+  <div class="panel hidden" id="wifiPanel"><details id="wifiFold" class="setting-fold wifi-fold"><summary><span><strong>Set up the reminder device</strong><small>Done once. The planner and the device find each other over the internet, with a private pairing code.</small></span></summary>
     <div class="setting-row"><div><strong>Pairing code</strong><p>Type this code into the device's setup page (join the <b>PWR-Setup</b> Wi-Fi from this iPad).</p></div><div class="row"><strong id="wifiCodeShow" class="pair-code">—</strong><button id="wifiNewCode" class="small">New code</button></div></div>
-    <p class="muted" id="wifiChannel"></p>
+    <p class="muted team-only" id="wifiChannel"></p>
     <div class="row" style="margin-top:12px"><div class="field"><label for="wifiCode">Pairing code (already on a device? type it here)</label><input id="wifiCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"></div></div>
     <div class="row" style="margin-top:8px"><div class="field"><label for="wifiBroker">Relay address (from the relay account, e.g. abc123.ala.us-east-1.emqxsl.com)</label><input id="wifiBroker" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abc123.ala.us-east-1.emqxsl.com"></div></div>
     <div class="row" style="margin-top:8px"><div class="field"><label for="wifiUser">Relay username</label><input id="wifiUser" autocomplete="off" spellcheck="false"></div><div class="field"><label for="wifiPass">Relay password</label><input id="wifiPass" type="password" autocomplete="off"></div></div>
     <div class="row" style="margin-top:12px"><button id="wifiSave" class="primary">Save Wi-Fi setup</button><button id="wifiTest">Check the device, step by step</button></div>
     <p id="wifiStatus" class="notice" role="status">Not checked yet. The check tries every step (relay, device, clock, week, voice notes) and says which one works.</p>
     <ol id="wifiChecks" class="check-list" aria-live="polite"></ol>
-    <button id="wifiCopy" class="small hidden" type="button">Copy the results</button></div>
-  <div class="panel" id="demoDevicePanel"><h3>Demo device (for testing)</h3><p class="muted">A pretend reminder device inside the app, so the team can test syncing and voice notes without the hardware. Turn it on in Settings.</p><div id="demoDeviceBody"></div></div>
+    <button id="wifiCopy" class="small hidden" type="button">Copy the results</button></details></div>
+  <div class="panel team-only" id="demoDevicePanel"><h3>Demo device (for testing)</h3><p class="muted">A pretend reminder device inside the app, so the team can test syncing and voice notes without the hardware. Turn it on in Settings.</p><div id="demoDeviceBody"></div></div>
 </section>
 <section id="settingsView" class="view hidden">
   <div class="viewhead"><div><h2>Settings</h2><p>Every change is saved at once. Nothing here can break your planner.</p></div></div>
@@ -177,15 +180,20 @@
     <div class="setting-row"><div><strong>Load a backup file</strong><p>Replaces the planner with a backup you saved earlier.</p></div><label class="file-button"><input id="importInput" type="file" accept="application/json,.json"><span>Load backup</span></label></div>
     <details class="setting-fold"><summary><span><strong>Safety copies</strong><small>A copy once a day and before each update. Go back to one if something goes wrong.</small></span></summary><div id="copyList" class="copy-list"></div></details>
     <div class="setting-row" id="homeScreenRow"><div><strong>Home Screen</strong><p id="homeScreenText"></p></div></div>
+    <div class="setting-row"><div><strong>Start again with an empty week</strong><p>Empties the week and puts back the everyday activities. A safety copy is kept.</p></div><button id="resetBtn" class="danger">Start again</button></div>
   </div>
-  <div class="panel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>About</span></h3><div class="setting-row"><div><strong id="appVersion"></strong><p id="updateStatus">Updates install by themselves.</p></div><button id="checkUpdateBtn">Check for updates</button></div></div>
-  <!-- Team-only options, closed by default, so her Settings page is only what she changes (critique Nov 30). -->
-  <details class="panel team-panel"><summary><span class="team-title">For the team</span><span class="team-sub">Test options. Not needed day to day.</span></summary>
+  <!-- Dec 3 2026 (public version): feedback, then About with who made it and what stays private. -->
+  <div class="panel feedback-panel" id="feedbackPanel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Feedback</span></h3>
+    <div class="setting-row"><div><strong>Tell us what you think</strong><p>Something does not work, or you have an idea? It takes a minute and helps us fix it.</p></div><button id="feedbackBtn" class="primary" type="button">Give feedback</button></div>
+  </div>
+  <div class="panel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>About</span></h3><div class="setting-row"><div><strong id="appVersion"></strong><p id="updateStatus">Updates install by themselves.</p></div><button id="checkUpdateBtn">Check for updates</button></div>
+    <div class="about-text"><p>Made by Team PWR at the University of Ottawa, with and for a person living with a brain injury.</p><p>Your planner stays on this device. Nothing is sent online, except feedback you choose to send and, if you set one up, your week going to your reminder device.</p><p class="muted">A student prototype. It does not replace advice from your care team.</p></div></div>
+  <!-- Team-only options: hidden for everyone else (tap the version number 7 times to show them). -->
+  <details class="panel team-panel team-only"><summary><span class="team-title">For the team</span><span class="team-sub">Test options. Not needed day to day.</span></summary>
     <div class="setting-row"><div><strong><label for="modelSelect">Speech model</label></strong><p>Runs on this device, nothing is sent online.</p></div><select id="modelSelect"><option value="Xenova/whisper-base.en">More accurate (about 80 MB, default)</option><option value="Xenova/whisper-tiny.en">Small and fast (about 40 MB)</option></select></div>
     <div class="setting-row"><div><strong>Download the speech model now</strong><p id="modelStatus">Downloaded once, then works without internet.</p></div><button id="preloadModelBtn">Download</button></div>
     <div class="setting-row"><div><strong>Use the graphics chip (test)</strong><p>Understands voice notes faster on newer iPads (iPadOS 26). Downloads about 100 MB more, once. If it does not work, the planner goes back to the usual way by itself.</p></div><button id="gpuToggle" class="switch" role="switch" aria-checked="false" aria-label="Use the graphics chip"></button></div>
     <div class="setting-row"><div><strong>Demo device</strong><p>A pretend reminder device, for testing without the hardware.</p></div><button id="demoToggle" class="switch" role="switch" aria-checked="false" aria-label="Use demo device"></button></div>
-    <div class="setting-row"><div><strong>Start again with an empty week</strong><p>Empties the week and puts back the everyday activities. A safety copy is kept.</p></div><button id="resetBtn" class="danger">Start again</button></div>
   </details>
   </div>
   </div>
@@ -195,6 +203,7 @@
   <div class="viewhead"><div><h2>Help</h2><p>Short answers. Print this page and keep it next to the iPad.</p></div><div class="row"><button id="printGuideBtn"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg><span>Print this page</span></button></div></div>
   <div class="panel help-start"><div><h3>New here?</h3><p>Take the short tour, or practise adding one activity together. Each takes about a minute, and you can stop any time.</p></div><div class="row"><button id="helpTutorialBtn" class="primary" type="button">Show the tour</button><button id="helpPracticeBtn" type="button">Practise adding an activity</button></div></div>
   <div class="help-groups" id="guideSteps"></div>
+  <div class="panel help-feedback"><div><h3>Tell us what you think</h3><p>Something does not work, or you have an idea? It takes a minute.</p></div><div class="row"><button id="helpFeedbackBtn" type="button">Give feedback</button></div></div>
   <h3 class="help-q-title">Questions</h3>
   <div class="panel" id="homeScreenHelp"></div>
   <details class="panel guide-more" id="micHelp"></details>

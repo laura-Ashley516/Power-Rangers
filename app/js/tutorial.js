@@ -33,6 +33,25 @@ export function homeScreenHtml() {
     <li><div><strong>${t('Add to Home Screen.')}</strong>${t('Choose “Add to Home Screen”, then “Add”.')}</div></li>
     <li><div><strong>${t('Open the new icon.')}</strong>${t('It offers to load your planner from the file.')}</div></li></ol>`;
 }
+// Dec 3 2026 (public version): people who scan the QR code open the planner in Safari. Once, after the first tour,
+// a calm line on the week suggests the Home Screen (Safari may clear a website's data after some time without use;
+// a Home Screen app keeps it). "Show me how" opens the Help steps. Never shown again after either button.
+export function renderHomeHint() {
+  const el = $('homeHint');
+  if (!el) return;
+  const s = ctx.state.settings;
+  const show = isIos() && !isStandalone() && s.tutorialDone && !s.homeHintDone;
+  el.innerHTML = show ? `<div class="voice-banner home-hint"><p><strong>${t('Keep your week safe:')}</strong> ${t('put the planner on your Home Screen. It then opens like an app, and your week is kept.')}</p><button type="button" class="primary" data-home-how>${t('Show me how')}</button><button type="button" data-home-done>${t('Not now')}</button></div>` : '';
+}
+const homeHintDone = () => commit({ ...ctx.state, settings: { ...ctx.state.settings, homeHintDone: true } });
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('[data-home-done]')) { homeHintDone(); return; }
+  if (e.target.closest?.('[data-home-how]')) {
+    homeHintDone();
+    document.querySelector('.navbtn[data-view="guide"]')?.click();
+    setTimeout(() => $('homeScreenHelp')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 100);
+  }
+});
 document.addEventListener('click', (e) => { if (e.target.closest?.('#tutSave')) { exportBackup(ctx.state); toast(t('Your planner is saved in a file (Files app, Downloads).')); } });
 
 const markDone = () => { if (!ctx.state.settings.tutorialDone) commit({ ...ctx.state, settings: { ...ctx.state.settings, tutorialDone: true } }); };
@@ -76,6 +95,8 @@ const TOUR_STEPS = [
   { el: '#undoBtn', title: 'Undo', text: 'Made a mistake? Undo puts it back. You cannot break anything.' },
   { el: '#weekMoreBtn', title: 'Find', text: 'Not sure how to do something? Tap Find, then choose, or type what you want in your own words.' },
   { el: '.nav-help', title: 'Help', text: 'Help explains everything, and shows this tour again.' },
+  // Dec 3 2026 (public version): where to tell the team what works and what does not.
+  { el: '.navbtn[data-view="settings"]', title: 'Tell us what you think', text: 'Something does not work, or you have an idea? Settings → Feedback → “Give feedback”. It takes a minute and helps us fix it.' },
 ];
 const visible = (el) => !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0 && !el.closest('.hidden');
 const targetOf = (step) => [...document.querySelectorAll(step.el)].find(visible) || null;
@@ -115,9 +136,10 @@ export function startLiveTour() {
     tip.querySelector('[data-tour="back"]').style.visibility = i === 0 ? 'hidden' : 'visible';
     tip.querySelector('[data-tour="next"]').textContent = i === steps.length - 1 ? t('Done') : t('Next');
     tip.querySelector('[data-tour="skip"]').style.visibility = i === steps.length - 1 ? 'hidden' : 'visible';
-    if (phone()) { tip.style.top = ''; tip.style.left = ''; tip.classList.add('docked'); } // a sheet at the bottom
+    // A sheet at the bottom; at the top when the button is in the bottom bar (else the sheet covers it, Dec 3 2026).
+    if (phone()) { tip.style.top = ''; tip.style.left = ''; tip.classList.add('docked'); tip.classList.toggle('docked-top', r.top > window.innerHeight * 0.6); }
     else {
-      tip.classList.remove('docked');
+      tip.classList.remove('docked', 'docked-top');
       const h = tip.offsetHeight || 200, w = tip.offsetWidth || 340;
       // Below the button if it fits, else above it, never off screen.
       const below = r.bottom + 12 + h < window.innerHeight;

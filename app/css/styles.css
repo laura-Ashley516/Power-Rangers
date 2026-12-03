@@ -1117,3 +1117,30 @@ body[data-theme="dim"] .set-h .i { color: var(--accent); }
 .check-skip .check-mark { background: var(--surface-2); color: var(--muted); }
 #wifiCopy { margin-top: 10px; }
 .check-copy { width: 100%; min-height: 160px; margin-top: 10px; font: inherit; }
+
+/* ---------- Public version (Dec 3 2026) ---------- */
+/* Team tools are hidden for everyone else (team.js: 7 taps on the version number). */
+body:not(.team-mode) .team-only { display: none !important; }
+/* iPhone and iPad zoom in on a field whose text is smaller than 16 px, and stay zoomed: never smaller. */
+@media (pointer: coarse), (max-width: 599px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { font-size: max(16px, 1em); }
+}
+.wifi-fold { border-top: 0; }
+.wifi-fold > summary strong { font-size: 1.1em; }
+.wifi-fold[open] > summary { margin-bottom: 8px; }
+.device-intro p { margin: 6px 0 0; max-width: 62ch; }
+.about-text { padding-top: 12px; }
+.about-text p { margin: 0 0 8px; max-width: 62ch; }
+.about-text p:last-child { margin-bottom: 0; }
+.help-feedback { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.help-feedback h3 { margin: 0 0 4px; }
+.help-feedback p { margin: 0; }
+.feedback-kinds { display: grid; gap: 10px; margin: 8px 0 14px; }
+.feedback-kind { flex-direction: column; align-items: flex-start; gap: 2px; }
+.feedback-privacy { font-size: var(--fs-s); max-width: 60ch; }
+.example-opt { flex-direction: column; align-items: flex-start; gap: 2px; margin: 4px 0 12px; }
+.example-opt strong { display: flex; align-items: center; gap: 10px; }
+.example-opt strong::before { content: ""; flex: none; width: 20px; height: 20px; border: 2px solid var(--line-strong); border-radius: 5px; background: var(--surface); box-sizing: border-box; }
+.example-opt.on strong::before { content: "✓"; display: grid; place-items: center; color: var(--surface); background: var(--accent); border-color: var(--accent); font-size: 14px; font-weight: 800; line-height: 1; }
+.example-opt small { padding-left: 30px; }
+.tour-tip.docked.docked-top { top: calc(8px + env(safe-area-inset-top, 0px)) !important; bottom: auto; }

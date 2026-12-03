@@ -569,7 +569,7 @@ console.log('\nCritique 2 fixes (0.11.2)');
   check('times never split across lines ("1 pm" keeps together)', i18n.clock('13:00') === '1\u00a0pm' && i18n.periodHours('Morning').includes('am\u00a0–'));
   check('today is a light accent tint, not a darker beige', css.includes('.cal .slot.today { background: color-mix(in srgb, var(--accent-soft)'));
   check('switch reads Whole week | One day', html.includes('aria-pressed="true">Whole week</button>'));
-  check('team-only options sit in a closed "For the team" section', /<details class="panel team-panel">[\s\S]*id="gpuToggle"[\s\S]*id="demoToggle"[\s\S]*id="resetBtn"[\s\S]*<\/details>/.test(html));
+  check('team-only options sit in a closed "For the team" section (hidden for visitors since 0.15)', /<details class="panel team-panel team-only">[\s\S]*id="gpuToggle"[\s\S]*id="demoToggle"[\s\S]*<\/details>/.test(html));
   check('Make it mine is in one place (Settings)', !html.includes('helpSetupBtn'));
   check('nothing next after the evening', nextToday({ Evening: [{ name: 'X', energy: 'green' }] }, new Date(2026, 10, 30, 22, 30)) === null);
 }
@@ -874,6 +874,27 @@ console.log('\nv0.14.11: fewer restarts when a device note arrives, a record of 
   life.end('copying voice notes from the device');
   doc.visibilityState = oldVis; doc.addEventListener = oldAdd; globalThis.window = oldWin; delete globalThis.localStorage;
   check('"Copy the results" includes the restarts', /Restarts on their own/.test(ui));
+}
+
+console.log('\n0.15.0: the public version (Dec 3 2026)');
+{
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+  check('team tools are hidden for visitors (team panel, demo device, device channel line)',
+    /body:not\(\.team-mode\) \.team-only \{ display: none !important; \}/.test(css)
+    && /team-panel team-only/.test(html) && /id="demoDevicePanel"/.test(html) && /class="panel team-only" id="demoDevicePanel"/.test(html) && /class="muted team-only" id="wifiChannel"/.test(html));
+  check('"Start again" is in "Keep my schedule safe" for everyone (to empty an example week)', /Keep my schedule safe[\s\S]*id="resetBtn"[\s\S]*id="feedbackPanel"/.test(html));
+  check('no MQTT or broker words on the Device tab for visitors', !/MQTT broker/.test(html));
+  check('feedback: in Settings and in Help, and the last tour step points to it',
+    /id="feedbackBtn"/.test(html) && /id="helpFeedbackBtn"/.test(html) && /Tell us what you think/.test(src('tutorial.js')));
+  check('the feedback link carries only the kind, version, device and language', /new URLSearchParams\(\{ type: kind, version: APP_VERSION, device: deviceKind\(\), lang: getLang\(\) \}\)/.test(src('feedback.js')));
+  check('text fields are at least 16 px on touch screens (no iPhone zoom)', /input:not\(\[type="checkbox"\]\)[^{]*\{ font-size: max\(16px, 1em\); \}/.test(css));
+  const { deviceWords } = await import('../js/i18n.js');
+  check('in the tests (iPad wording), "this iPad" stays', deviceWords('Saved on this iPad') === 'Saved on this iPad');
+  check('the welcome offers an example week only while the week is empty', /isScheduleEmpty\(ctx\.state\.schedule\) \? `<button[^`]*data-example/.test(src('setup.js')));
+  check('the Home Screen hint shows once, only in Safari on iPhone or iPad', /isIos\(\) && !isStandalone\(\) && s\.tutorialDone && !s\.homeHintDone/.test(src('tutorial.js')));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -29,7 +29,38 @@ export function defaultLang() {
 export function t(en, vars) {
   let s = lang === 'fr' && FR[en] ? FR[en] : en;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m));
-  return s;
+  return deviceWords(s);
+}
+
+// Dec 3 2026 (public version): the planner was written for her iPad. Opened on a phone or a computer, "this iPad"
+// names what is in the person's hands instead. Texts about the iPad itself ("Safari on iPad", "iPadOS") stay.
+export function deviceKind() {
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') return 'ipad'; // the tests (Node)
+  const ua = navigator.userAgent || '';
+  if (/Node\.js/.test(ua)) return 'ipad'; // the tests
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ipad';
+  if (/iPhone|iPod/.test(ua)) return 'iphone';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'phone' : 'tablet';
+  return 'computer';
+}
+const WORDS = {
+  iphone: { en: 'iPhone', cet: 'cet iPhone', le: 'l’iPhone', Le: 'L’iPhone' },
+  phone: { en: 'phone', cet: 'ce téléphone', le: 'le téléphone', Le: 'Le téléphone' },
+  tablet: { en: 'tablet', cet: 'cette tablette', le: 'la tablette', Le: 'La tablette' },
+  computer: { en: 'computer', cet: 'cet ordinateur', le: 'l’ordinateur', Le: 'L’ordinateur' },
+};
+let kind = null;
+export function deviceWords(s) {
+  if (!s || s.indexOf('iPad') < 0) return s;
+  kind = kind || deviceKind();
+  const w = WORDS[kind];
+  if (!w) return s;
+  return s
+    .replace(/\b(this|the|The) iPad(?=[’'\s.,;:)!?]|$)/g, (m, a) => `${a} ${w.en}`)
+    .replace(/\bcet iPad\b/g, w.cet)
+    .replace(/l’iPad\b/g, w.le)
+    .replace(/L’iPad\b/g, w.Le)
+    .replace(/\biPad Settings\b/g, kind === 'iphone' ? 'iPhone Settings' : 'iPad Settings');
 }
 
 const FR_DAYS = { Monday: 'Lundi', Tuesday: 'Mardi', Wednesday: 'Mercredi', Thursday: 'Jeudi', Friday: 'Vendredi', Saturday: 'Samedi', Sunday: 'Dimanche' };
@@ -93,7 +124,7 @@ export function translatePage(root) {
   }
   for (const [node, attr, en] of remembered) {
     if (!node) continue;
-    const text = lang === 'fr' ? en.replace(en.trim(), FR[en.trim()] || en.trim()) : en;
+    const text = deviceWords(lang === 'fr' ? en.replace(en.trim(), FR[en.trim()] || en.trim()) : en);
     if (attr) node.setAttribute(attr, text); else node.nodeValue = text;
   }
 }

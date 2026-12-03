@@ -23,11 +23,13 @@ import { t, tDay, dayInText, setLang, translatePage, fmtDate, fmtTime, tPeriod, 
 import { startReminders, checkReminders, redrawReminder, appRemindersOn } from './reminders.js';
 import { initWakeWord, setWakeWord, redrawWakeSwitch } from './voice/wakeword.js';
 import { openPhoto } from './photo.js';
-import { maybeStartTutorial, startLiveTour } from './tutorial.js';
+import { maybeStartTutorial, startLiveTour, renderHomeHint } from './tutorial.js';
 import { startPractice } from './practice.js';
 import { openEnergyLevel, levelName, syncDayLimit } from './energy-level.js';
 import { openSetup } from './setup.js';
 import { startLifeLog } from './lifelog.js';
+import { initTeam, versionTapped } from './team.js';
+import { openFeedback } from './feedback.js';
 import { openFind } from './find.js';
 
 ctx.state = load();
@@ -171,6 +173,7 @@ onRender(renderDaily);
 onRender(renderLibrary);
 onRender(renderQuietSettings);
 onRender(renderBanner);
+onRender(renderHomeHint);
 onRender(renderPrintArea);
 onRender(renderGuide); // Help follows the settings (e.g. "Steps to remember" on or off)
 onRender(scheduleAutoBackup); // a copy on the device a few seconds after each change (v3)
@@ -236,6 +239,8 @@ $('setupBtn').onclick = startSetup;
 $('langSelect').onchange = (e) => setLanguage(e.target.value);
 $('tutorialBtn').onclick = startLiveTour;
 $('helpTutorialBtn').onclick = startLiveTour;
+$('feedbackBtn').onclick = openFeedback;
+$('helpFeedbackBtn').onclick = openFeedback;
 $('helpPracticeBtn').onclick = startPractice;
 document.addEventListener('pwr:practice', startPractice);
 $('appRemindToggle').onclick = () => { setting('appReminders', !appRemindersOn()); checkReminders(); };
@@ -479,6 +484,12 @@ document.addEventListener('pointercancel', (e) => endDrag(e, true));
 // ---------- start ----------
 
 $('appVersion').textContent = `${t('Version')} ${APP_VERSION}`;
+// Team tools stay hidden for visitors; 7 taps on the version show or hide them (team.js).
+initTeam();
+$('appVersion').addEventListener('click', () => {
+  const r = versionTapped();
+  if (r) { toast(r === 'on' ? t('Team tools shown.') : t('Team tools hidden.')); renderDemoPanel(); }
+});
 renderGuide();
 // Opening page (Settings): Week or One day, whatever was on screen last time.
 // A phone always opens on the week (a list of the days, at today): Dec 1 2026.

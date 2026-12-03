@@ -17,6 +17,7 @@ import { ctx, commit, snapshotUndo, undo } from './context.js';
 import { $, esc, shape, toast, showPanelModal, closeModal } from './ui-kit.js';
 import { t, periodHours, tPeriod, clock } from './i18n.js';
 import { currentLimit, explainHtml, choicesHtml, saveLevel, levelName, syncDayLimit } from './energy-level.js';
+import { sampleWeek, isScheduleEmpty } from './store.js';
 
 const SIZES = [['small', 'Small', 15], ['standard', 'Standard', 17], ['large', 'Large', 19], ['xlarge', 'Extra large', 22]];
 const THEMES = [['sage', 'Warm light', '#f5f0e6', '#4a5530'], ['dim', 'Dark', '#1f201b', '#b9c78f'], ['lavender', 'Soft lavender', '#f4f1f6', '#57447a'], ['ocean', 'Soft blue', '#eef2f3', '#1f5670'], ['peach', 'Soft peach', '#f8efe8', '#7d4027']];
@@ -32,6 +33,7 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
   const a = {
     size: s.size || 'standard', theme: s.theme || 'sage', planStyle: s.planStyle || 'both',
     limit: currentLimit(), steps: s.showSteps !== false,
+    example: false, // Dec 3 2026: a new visitor can start with an example week, to try it out
   };
 
   const steps = [
@@ -84,6 +86,7 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
           <p class="setup-sub">${t('A calm planner that helps you spread your energy over the week.')}</p>
           ${langButtons()}
           <p class="setup-sub">${t('Let’s make it yours: {n} short questions, then a short tour. Skip anything you like.', { n: steps.length - 1 })}</p>
+          ${isScheduleEmpty(ctx.state.schedule) ? `<button type="button" class="setup-opt example-opt${a.example ? ' on' : ''}" aria-pressed="${a.example}" data-example><strong>${t('Fill my week with an example')}</strong><small>${t('To try the planner out. Empty it any time: Settings → Start again.')}</small></button>` : ''}
           <div class="setup-nav"><button type="button" class="primary" data-go="first">${t('Start')}</button><button type="button" data-go="skipall">${t('Skip, set up later')}</button></div>`;
       }
       return `<p class="setup-kicker">${t('Make it mine')}</p><h3 class="setup-q" id="setupQ">${t('Let’s set up your planner')}</h3>
@@ -126,9 +129,16 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
   };
   const retitle = () => { const h = modal.querySelector('#panelModalTitle'); if (h) h.textContent = firstRun ? t('Getting started') : t('Make it mine'); };
 
+  // The example week: the sample activities, placed in the week, with her everyday activities kept in the list.
+  const withExample = (state) => {
+    if (!a.example || !isScheduleEmpty(state.schedule)) return state;
+    const ex = sampleWeek();
+    const known = new Set(ex.library.map((x) => x.name.toLowerCase()));
+    return { ...state, schedule: ex.schedule, series: ex.series || {}, library: [...ex.library, ...state.library.filter((x) => !known.has(x.name.toLowerCase()))] };
+  };
   const finish = () => {
     snapshotUndo();
-    let state = { ...ctx.state, settings: { ...ctx.state.settings, size: a.size, theme: a.theme, planStyle: a.planStyle, showSteps: a.steps } };
+    let state = withExample({ ...ctx.state, settings: { ...ctx.state.settings, size: a.size, theme: a.theme, planStyle: a.planStyle, showSteps: a.steps } });
     state = saveLevel(a.limit, state);
     commit(state);
     closeModal();
@@ -141,7 +151,8 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
     if (!b || b.disabled) return;
     const st = steps[i];
     if (b.dataset.go === 'close') return closeModal();
-    if (b.dataset.go === 'skipall') { closeModal(); toast(t('You can set it up any time: Settings → Make it mine.'), 7000); return; }
+    if (b.dataset.go === 'skipall') { if (a.example) commit(withExample(ctx.state)); closeModal(); toast(t('You can set it up any time: Settings → Make it mine.'), 7000); return; }
+    if (b.dataset.example !== undefined) { a.example = !a.example; draw(false); box.querySelector('[data-example]')?.focus(); return; }
     if (b.dataset.go === 'done') return finish();
     if (b.dataset.go === 'first') { i = 1; return draw(); } // the language was chosen on the welcome screen
     if (b.dataset.go === 'next') { i = Math.min(steps.length, i + 1); return draw(); }

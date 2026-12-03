@@ -1,6 +1,6 @@
 // Shared constants. Change values here, not in the other files.
 
-export const APP_VERSION = '0.14.11';
+export const APP_VERSION = '0.15.0';
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const PERIODS = ['Morning', 'Afternoon', 'Evening'];
@@ -56,6 +56,8 @@ export const REST_AFTER_RED_MIN = 30; // the client's rule: a red activity needs
 
 // The reminder device holds at most this many activities (firmware MAX_ACTIVITIES).
 export const MAX_DEVICE_ACTIVITIES = 35;
+// Dec 3 2026: the team's free feedback form (Settings → Feedback). Empty: the button says it is not ready yet.
+export const FEEDBACK_URL = '';
 
 // Voice
 // The more accurate model (team decision, Nov 2026): slower and ~80 MB, downloaded once.
