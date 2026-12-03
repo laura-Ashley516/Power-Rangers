@@ -140,6 +140,8 @@
   <div class="viewhead"><div><h2>Settings</h2><p>Every change is saved at once. Nothing here can break your planner.</p></div></div>
   <div class="settings">
   <div class="panel settings-hero"><span class="hero-icon"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></span><div class="hero-text"><h3>Make it mine</h3><p>A few easy questions: text, colours, how you plan, your energy.</p></div><div class="hero-actions"><button class="primary" id="setupBtn" type="button">Start</button><button type="button" id="tutorialBtn">Show the tour</button><button type="button" data-go="guide"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button></div></div>
+  <!-- Dec 3 2026: Feedback is easy to find: its own card at the top, with a picture and one clear button. -->
+  <div class="panel feedback-card" id="feedbackPanel"><span class="fb-icon" aria-hidden="true"><svg class="i"><use href="#i-chat"/></svg></span><div class="fb-text"><h3>Tell us what you think</h3><p>Something not working, or an idea? It takes one minute. Your planner is never sent.</p></div><button id="feedbackBtn" class="primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Give feedback</span></button></div>
   <div class="settings-cols">
   <div class="settings-col">
   <div class="panel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg><span>Easy to read</span></h3>
@@ -183,9 +185,6 @@
     <div class="setting-row"><div><strong>Start again with an empty week</strong><p>Empties the week and puts back the everyday activities. A safety copy is kept.</p></div><button id="resetBtn" class="danger">Start again</button></div>
   </div>
   <!-- Dec 3 2026 (public version): feedback, then About with who made it and what stays private. -->
-  <div class="panel feedback-panel" id="feedbackPanel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Feedback</span></h3>
-    <div class="setting-row"><div><strong>Tell us what you think</strong><p>Something does not work, or you have an idea? It takes a minute and helps us fix it.</p></div><button id="feedbackBtn" class="primary" type="button">Give feedback</button></div>
-  </div>
   <div class="panel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>About</span></h3><div class="setting-row"><div><strong id="appVersion"></strong><p id="updateStatus">Updates install by themselves.</p></div><button id="checkUpdateBtn">Check for updates</button></div>
     <div class="about-text"><p>Made by Team PWR at the University of Ottawa, with and for a person living with a brain injury.</p><p>Your planner stays on this device. Nothing is sent online, except feedback you choose to send and, if you set one up, your week going to your reminder device.</p><p class="muted">A student prototype. It does not replace advice from your care team.</p></div></div>
   <!-- Team-only options: hidden for everyone else (tap the version number 7 times to show them). -->
@@ -202,8 +201,9 @@
 <section id="guideView" class="view hidden">
   <div class="viewhead"><div><h2>Help</h2><p>Short answers. Print this page and keep it next to the iPad.</p></div><div class="row"><button id="printGuideBtn"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg><span>Print this page</span></button></div></div>
   <div class="panel help-start"><div><h3>New here?</h3><p>Take the short tour, or practise adding one activity together. Each takes about a minute, and you can stop any time.</p></div><div class="row"><button id="helpTutorialBtn" class="primary" type="button">Show the tour</button><button id="helpPracticeBtn" type="button">Practise adding an activity</button></div></div>
+  <!-- Dec 3 2026: Feedback is easy to find: its own card at the top, with a picture and one clear button. -->
+  <div class="panel feedback-card help-feedback" id="helpFeedbackPanel"><span class="fb-icon" aria-hidden="true"><svg class="i"><use href="#i-chat"/></svg></span><div class="fb-text"><h3>Tell us what you think</h3><p>Something not working, or an idea? It takes one minute. Your planner is never sent.</p></div><button id="helpFeedbackBtn" class="primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Give feedback</span></button></div>
   <div class="help-groups" id="guideSteps"></div>
-  <div class="panel help-feedback"><div><h3>Tell us what you think</h3><p>Something does not work, or you have an idea? It takes a minute.</p></div><div class="row"><button id="helpFeedbackBtn" type="button">Give feedback</button></div></div>
   <h3 class="help-q-title">Questions</h3>
   <div class="panel" id="homeScreenHelp"></div>
   <details class="panel guide-more" id="micHelp"></details>

@@ -885,7 +885,9 @@ console.log('\n0.15.0: the public version (Dec 3 2026)');
   check('team tools are hidden for visitors (team panel, demo device, device channel line)',
     /body:not\(\.team-mode\) \.team-only \{ display: none !important; \}/.test(css)
     && /team-panel team-only/.test(html) && /id="demoDevicePanel"/.test(html) && /class="panel team-only" id="demoDevicePanel"/.test(html) && /class="muted team-only" id="wifiChannel"/.test(html));
-  check('"Start again" is in "Keep my schedule safe" for everyone (to empty an example week)', /Keep my schedule safe[\s\S]*id="resetBtn"[\s\S]*id="feedbackPanel"/.test(html));
+  check('"Start again" is in "Keep my schedule safe" for everyone (to empty an example week)', /Keep my schedule safe[\s\S]*id="resetBtn"/.test(html));
+  check('Feedback is a card at the top of Settings (right under Make it mine) and of Help (right under New here?)',
+    /settings-hero[\s\S]{0,1500}id="feedbackPanel"[\s\S]{0,600}<div class="settings-cols">/.test(html) && /help-start[\s\S]{0,800}id="helpFeedbackPanel"[\s\S]{0,800}id="guideSteps"/.test(html));
   check('no MQTT or broker words on the Device tab for visitors', !/MQTT broker/.test(html));
   check('feedback: in Settings and in Help, and the last tour step points to it',
     /id="feedbackBtn"/.test(html) && /id="helpFeedbackBtn"/.test(html) && /Tell us what you think/.test(src('tutorial.js')));

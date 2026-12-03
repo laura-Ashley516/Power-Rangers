@@ -1298,3 +1298,15 @@ html[lang="fr"] .ld-row { grid-template-columns: 8.3em minmax(0, 1fr); } /* "Apr
 /* Phone list: a long day name never runs under its energy words; the words go to the next line instead. */
 .ld-head { flex-wrap: wrap; row-gap: 0; }
 .ld-head .day-title { flex: 1 0 auto; }
+
+/* Feedback card (Dec 3 2026): at the top of Settings and Help, its own look, so it is found at a glance. */
+.feedback-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; margin-bottom: 18px; background: var(--surface); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.fb-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); }
+.fb-icon .i { width: 26px; height: 26px; }
+.fb-text h3 { margin: 0 0 2px; }
+.fb-text p { margin: 0; color: var(--ink); max-width: 56ch; }
+.feedback-card > button { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .feedback-card { grid-template-columns: auto minmax(0, 1fr); }
+  .feedback-card > button { grid-column: 1 / -1; justify-content: center; width: 100%; }
+}

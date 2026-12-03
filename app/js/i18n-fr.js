@@ -1260,5 +1260,6 @@ export const FR = {
   "Add the planner to your Home Screen.": "Ajoutez le planificateur à votre écran d’accueil.",
   "It opens like an app and keeps your week.": "Il s’ouvre comme une app et garde votre semaine.",
   "Say “{word}” to start a voice note, while the planner is open. Nothing is sent online.": "Dites « {word} » pour commencer une note vocale, quand le planificateur est ouvert. Rien n’est envoyé en ligne.",
+  "Something not working, or an idea? It takes one minute. Your planner is never sent.": "Un problème ou une idée ? Ça prend une minute. Votre planificateur n’est jamais envoyé.",
   // v0.14-end
 };
