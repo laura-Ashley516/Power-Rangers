@@ -897,5 +897,25 @@ console.log('\n0.15.0: the public version (Dec 3 2026)');
   check('the Home Screen hint shows once, only in Safari on iPhone or iPad', /isIos\(\) && !isStandalone\(\) && s\.tutorialDone && !s\.homeHintDone/.test(src('tutorial.js')));
 }
 
+console.log('\n0.16.0: phone list week, compact top bar, lighter activity cards, a better tour (Dec 3 2026)');
+{
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+  const week = src('ui-week.js'), lib = src('ui-library.js'), tour = src('tutorial.js');
+  check('a phone shows the week as a list that reuses the same day boxes (drag, tap-to-place and Now keep working)',
+    /if \(listWeek\(\)\) \{\s*grid\.className = 'cal-list';[\s\S]*slotCell\(c, period, pi, i\)/.test(week) && /\(max-width: 599px\), \(max-height: 479px\)/.test(week));
+  check('an empty time of day in the list says "Free"', /el\.dataset\.free = t\('Free'\)/.test(week) && /\.cal-list \.slot:empty::before \{ content: attr\(data-free\)/.test(css));
+  check('"Now" sits in the time-of-day label in the list', /class="ld-now"/.test(week));
+  check('the phone top bar is compact: no repeated name, the now/next line full width', /\.top-brand \{ display: none; \}/.test(css) && /\.top-now \{ grid-column: 1 \/ -1; grid-row: 2;/.test(css));
+  check('an activity card has one main action; Edit, Split and Delete are in a "More" menu',
+    /data-add-to-schedule[\s\S]*<details class="lib-more">[\s\S]*data-edit-library[\s\S]*data-split-library[\s\S]*data-delete-library/.test(lib));
+  check('the More menu closes on a tap elsewhere or Escape', /\.lib-more\[open\][\s\S]*d\.open = false/.test(lib));
+  check('the tour has a gliding spotlight, dots, and ends with three ways to start',
+    /tour-spot/.test(tour) && /tour-dots/.test(tour) && /data-end="add"[\s\S]*data-end="practise"[\s\S]*data-end="look"/.test(tour));
+  check('the tour respects "reduce motion"', /@media \(prefers-reduced-motion: reduce\) \{\s*\.tour-spot, \.tour-dots i \{ transition: none; \}/.test(css));
+  check('arrow keys move through the tour', /ArrowRight[\s\S]*ArrowLeft/.test(tour));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

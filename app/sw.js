@@ -7,7 +7,7 @@
 //
 // Track: B - Data + device
 
-const CACHE = 'pwr-app-0.15.1';
+const CACHE = 'pwr-app-0.16.0';
 const RUNTIME = 'pwr-runtime';
 const APP_FILES = [
   './', './index.html', './manifest.json', './css/styles.css', './css/fonts.css',

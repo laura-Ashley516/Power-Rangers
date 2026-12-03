@@ -17,7 +17,7 @@ import { exportBackup, importBackup, keepSafetyCopy } from './store.js';
 import { $, showPanelModal, closeModal, toast } from './ui-kit.js';
 import { t } from './i18n.js';
 import { openSetup } from './setup.js';
-import { offerPractice } from './practice.js';
+import { startPractice } from './practice.js';
 
 export const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const isStandalone = () => navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
@@ -87,19 +87,24 @@ export function maybeStartTutorial({ setLanguage } = {}) {
   }, 400);
 }
 
-// One idea per step, on the real button. A step whose button is not on screen (phone, One day) is left out.
+// One idea per step, on the real button, each with its own small picture. A step whose button is not on screen
+// (phone, One day) is left out.
+// Dec 3 2026: a soft spotlight glides from one button to the next (one calm movement, none when the person asked
+// for less motion), dots show how far along it is, and the arrow keys work. The last screen is not a goodbye but
+// three ways to start: add a first activity, practise once together, or look around.
 const TOUR_STEPS = [
-  { el: '#weekGrid, #dayPanel', title: 'Your week', text: 'Each day has Morning, Afternoon and Evening. The bar under a day fills up as the day gets busier.' },
-  { el: '#palette', title: 'My activities', text: 'The activities you do often. Drag one into a day, or tap it, then tap where it goes.' },
-  { el: '#weeklyAddActivity', title: 'Add something new', text: 'Type it, say it, or take a photo of an appointment card.' },
-  { el: '#undoBtn', title: 'Undo', text: 'Made a mistake? Undo puts it back. You cannot break anything.' },
-  { el: '#weekMoreBtn', title: 'Find', text: 'Not sure how to do something? Tap Find, then choose, or type what you want in your own words.' },
-  { el: '.nav-help', title: 'Help', text: 'Help explains everything, and shows this tour again.' },
+  { el: '#weekGrid, #dayPanel', icon: 'i-cal', title: 'Your week', text: 'Each day has Morning, Afternoon and Evening. The bar under a day fills up as the day gets busier.' },
+  { el: '#palette', icon: 'i-list', title: 'My activities', text: 'The activities you do often. Drag one into a day, or tap it, then tap where it goes.' },
+  { el: '#weeklyAddActivity', icon: 'i-plus', title: 'Add something new', text: 'Type it, say it, or take a photo of an appointment card.' },
+  { el: '#undoBtn', icon: 'i-undo', title: 'Undo', text: 'Made a mistake? Undo puts it back. You cannot break anything.' },
+  { el: '#weekMoreBtn', icon: 'i-search', title: 'Find', text: 'Not sure how to do something? Tap Find, then choose, or type what you want in your own words.' },
+  { el: '.nav-help', icon: 'i-help', title: 'Help', text: 'Help explains everything, and shows this tour again.' },
   // Dec 3 2026 (public version): where to tell the team what works and what does not.
-  { el: '.navbtn[data-view="settings"]', title: 'Tell us what you think', text: 'Something does not work, or you have an idea? Settings → Feedback → “Give feedback”. It takes a minute and helps us fix it.' },
+  { el: '.navbtn[data-view="settings"]', icon: 'i-chat', title: 'Tell us what you think', text: 'Something does not work, or you have an idea? Settings → Feedback → “Give feedback”. It takes a minute and helps us fix it.' },
 ];
 const visible = (el) => !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0 && !el.closest('.hidden');
 const targetOf = (step) => [...document.querySelectorAll(step.el)].find(visible) || null;
+const svg = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
 
 export function startLiveTour() {
   if (document.querySelector('.tour-overlay')) return; // already open (e.g. Help pressed during the first tour)
@@ -108,61 +113,109 @@ export function startLiveTour() {
   const steps = TOUR_STEPS.filter((st) => targetOf(st));
   if (!steps.length) return;
   let i = 0;
-  const overlay = document.createElement('div');
+  const overlay = document.createElement('div'); // catches taps outside the tip, so the page cannot change mid-tour
   overlay.className = 'tour-overlay';
+  const spot = document.createElement('div');   // the spotlight: a rounded hole in the dimmed page, around the button
+  spot.className = 'tour-spot';
+  spot.setAttribute('aria-hidden', 'true');
   const tip = document.createElement('div');
   tip.className = 'tour-tip';
-  tip.innerHTML = `<p class="tour-count"></p><h3></h3><p class="tour-text"></p><div class="tour-actions"><button type="button" data-tour="skip" class="tour-skip">${t('Skip tour')}</button><span class="sp"></span><button type="button" data-tour="back">${t('Back')}</button><button type="button" data-tour="next" class="primary">${t('Next')}</button></div>`;
+  tip.innerHTML = `<div class="tour-top"><span class="tour-badge"></span><span class="tour-dots" aria-hidden="true">${steps.map(() => '<i></i>').join('')}</span><button type="button" data-tour="skip" class="tour-skip">${t('Skip tour')}</button></div>
+    <p class="tour-count sr-only"></p><h3></h3><p class="tour-text"></p>
+    <div class="tour-actions"><button type="button" data-tour="back">${t('Back')}</button><span class="sp"></span><button type="button" data-tour="next" class="primary"></button></div>`;
   // A real dialog for screen readers and keyboards: focus on "Next", Escape closes it (accessibility check, Nov 30).
-  // The tip is its own layer above the dimmed page and the highlighted button, so a big highlight never covers it.
   tip.setAttribute('role', 'dialog');
   tip.setAttribute('aria-modal', 'true');
   tip.querySelector('h3').id = 'tourTitle';
   tip.setAttribute('aria-labelledby', 'tourTitle');
-  tip.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-  document.body.append(overlay, tip);
+  tip.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowRight') next();
+    else if (e.key === 'ArrowLeft' && i > 0) { i--; show(); }
+  });
+  document.body.append(overlay, spot, tip);
   const phone = () => window.matchMedia('(max-width: 599px), (max-height: 479px)').matches;
+  const place = () => {
+    const target = targetOf(steps[i]);
+    if (!target) return;
+    const r = target.getBoundingClientRect();
+    const pad = 6;
+    const top = Math.max(6, r.top - pad), bottom = Math.min(window.innerHeight - 6, r.bottom + pad); // kept on screen
+    Object.assign(spot.style, { top: `${top}px`, left: `${r.left - pad}px`, width: `${r.width + pad * 2}px`, height: `${Math.max(0, bottom - top)}px` });
+    // A sheet at the bottom on a phone; at the top when the button is in the bottom bar (else it covers it).
+    if (phone()) { tip.style.top = ''; tip.style.left = ''; tip.classList.add('docked'); tip.classList.toggle('docked-top', r.top > window.innerHeight * 0.6); return; }
+    tip.classList.remove('docked', 'docked-top');
+    const h = tip.offsetHeight || 200, w = tip.offsetWidth || 360;
+    const below = r.bottom + 18 + h < window.innerHeight;
+    const above = r.top - h - 18 > 0;
+    if (!below && !above) { tip.style.top = ''; tip.style.left = ''; tip.classList.add('docked'); return; } // a big area: a sheet at the bottom
+    tip.style.top = `${below ? r.bottom + 18 : r.top - h - 18}px`;
+    tip.style.left = `${Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2))}px`;
+  };
   function show() {
     const step = steps[i];
     const target = targetOf(step);
-    if (!target) { if (i < steps.length - 1) { i++; show(); } else close(); return; }
-    target.scrollIntoView({ block: 'center' });
-    const r = target.getBoundingClientRect();
-    document.querySelectorAll('.tour-highlight').forEach((el) => el.classList.remove('tour-highlight'));
-    target.classList.add('tour-highlight');
+    if (!target) { if (i < steps.length - 1) { i++; show(); } else finish(); return; }
+    // A tall area (the whole week) is shown from its top; a button is brought to the middle.
+    const tall = target.getBoundingClientRect().height > window.innerHeight * 0.55;
+    target.scrollIntoView({ block: tall ? 'start' : 'center', behavior: 'instant' });
+    if (tall) window.scrollBy(0, -12);
+    tip.querySelector('.tour-badge').innerHTML = svg(step.icon);
+    tip.querySelectorAll('.tour-dots i').forEach((d, k) => { d.classList.toggle('on', k < i); d.classList.toggle('now', k === i); });
     tip.querySelector('.tour-count').textContent = t('Step {n} of {total}', { n: i + 1, total: steps.length });
     tip.querySelector('h3').textContent = t(step.title);
     tip.querySelector('.tour-text').textContent = t(step.text);
     tip.querySelector('[data-tour="back"]').style.visibility = i === 0 ? 'hidden' : 'visible';
-    tip.querySelector('[data-tour="next"]').textContent = i === steps.length - 1 ? t('Done') : t('Next');
-    tip.querySelector('[data-tour="skip"]').style.visibility = i === steps.length - 1 ? 'hidden' : 'visible';
-    // A sheet at the bottom; at the top when the button is in the bottom bar (else the sheet covers it, Dec 3 2026).
-    if (phone()) { tip.style.top = ''; tip.style.left = ''; tip.classList.add('docked'); tip.classList.toggle('docked-top', r.top > window.innerHeight * 0.6); }
-    else {
-      tip.classList.remove('docked', 'docked-top');
-      const h = tip.offsetHeight || 200, w = tip.offsetWidth || 340;
-      // Below the button if it fits, else above it, never off screen.
-      const below = r.bottom + 12 + h < window.innerHeight;
-      const above = r.top - h - 12 > 0;
-      if (!below && !above) { tip.style.top = ''; tip.style.left = ''; tip.classList.add('docked'); } // a big area: a sheet at the bottom
-      else {
-        tip.style.top = (below ? r.bottom + 12 : r.top - h - 12) + 'px';
-        tip.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left)) + 'px';
-      }
-    }
-    tip.querySelector('[data-tour="next"]').focus();
+    tip.querySelector('[data-tour="next"]').textContent = t('Next');
+    tip.classList.remove('enter');
+    void tip.offsetWidth; // restart the small fade for the new words
+    tip.classList.add('enter');
+    place();
+    tip.querySelector('[data-tour="next"]').focus({ preventScroll: true });
   }
+  const onResize = () => { if (tip.isConnected && !tip.classList.contains('tour-end')) place(); };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('scroll', onResize, { passive: true });
   function close() {
-    document.querySelectorAll('.tour-highlight').forEach((el) => el.classList.remove('tour-highlight'));
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('scroll', onResize);
     overlay.remove();
+    spot.remove();
     tip.remove();
     markDone();
+  }
+  // The last screen: three ways to start, centred, nothing dimmed behind a button any more.
+  function finish() {
+    spot.classList.add('gone');
+    tip.classList.remove('docked', 'docked-top');
+    tip.classList.add('tour-end');
+    tip.style.top = ''; tip.style.left = '';
+    tip.innerHTML = `<span class="tour-badge big">${svg('i-check')}</span><h3 id="tourTitle">${t('You are ready')}</h3>
+      <p class="tour-text">${t('Your planner is set up. Where would you like to start?')}</p>
+      <div class="tour-choices">
+        <button type="button" class="primary" data-end="add">${svg('i-plus')}<span>${t('Add my first activity')}</span></button>
+        <button type="button" data-end="practise">${svg('i-check')}<span>${t('Practise once together')}<small>${t('About a minute')}</small></span></button>
+        <button type="button" data-end="look">${svg('i-cal')}<span>${t('Look around on my own')}</span></button>
+      </div>`;
+    tip.querySelector('[data-end="add"]').focus();
+  }
+  function next() {
+    if (tip.classList.contains('tour-end')) return;
+    i++;
+    if (i >= steps.length) finish(); else show();
   }
   tip.addEventListener('click', (e) => {
     const a = e.target.closest('[data-tour]')?.dataset.tour;
     if (a === 'skip') close();
     if (a === 'back' && i > 0) { i--; show(); }
-    if (a === 'next') { i++; if (i >= steps.length) { close(); setTimeout(offerPractice, 300); } else show(); } // then a small, optional offer to practise (v0.14)
+    if (a === 'next') next();
+    const end = e.target.closest('[data-end]')?.dataset.end;
+    if (end) {
+      close();
+      if (end === 'add') setTimeout(() => $('weeklyAddActivity')?.click(), 150);
+      if (end === 'practise') setTimeout(startPractice, 200);
+      if (end === 'look') toast(t('You can see the tour again any time: Help → Show the tour.'), 5000);
+    }
   });
   show();
 }

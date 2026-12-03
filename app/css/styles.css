@@ -1144,3 +1144,135 @@ body:not(.team-mode) .team-only { display: none !important; }
 .example-opt.on strong::before { content: "✓"; display: grid; place-items: center; color: var(--surface); background: var(--accent); border-color: var(--accent); font-size: 14px; font-weight: 800; line-height: 1; }
 .example-opt small { padding-left: 30px; }
 .tour-tip.docked.docked-top { top: calc(8px + env(safe-area-inset-top, 0px)) !important; bottom: auto; }
+
+/* ---------- Phone polish (Dec 3 2026) ---------- */
+@media (max-width: 599px), (max-height: 479px) {
+  /* A compact top bar: the date with the switch, then what is now and next on one full-width line, then the two
+     actions. The app's name is on the Home Screen icon and the welcome, not on every page. About half the height. */
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding-bottom: 14px; }
+  .top-date { display: contents; }
+  .top-brand { display: none; }
+  #topDate { grid-column: 1; grid-row: 1; align-self: center; font-size: 1.2em; line-height: 1.25; }
+  .top-now { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .35em; line-height: 1.4; }
+  .top-sep { display: none; }
+  .top-next::before { content: "·"; margin-right: .35em; color: var(--muted); font-weight: 400; } /* the dot wraps with its words */
+  .top-date .save-copy { grid-column: 1 / -1; }
+  .wake-indicator { grid-column: 2; grid-row: 1; align-self: center; min-height: 40px; }
+  .top-buttons { grid-row: 3; gap: 8px; margin-top: 6px; }
+  .top-buttons button { min-height: 46px; padding: 0 10px; }
+}
+
+/* The week as a list on a phone (ui-week.js listWeek). One quiet section per day, the three times of day as rows. */
+.cal-list { display: grid; gap: 10px; }
+.ld { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ld.today { border: 2px solid var(--accent); }
+.ld-head { display: flex; align-items: center; gap: 10px; padding: 6px 4px 6px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.ld.today .ld-head { background: var(--accent-soft); }
+.ld-head .day-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: row; align-items: baseline; gap: .5em; padding: 6px 0; text-align: left; min-height: 44px; align-content: center; flex-wrap: wrap; }
+.ld-head .day-name { font-weight: 700; font-size: 1.05em; color: var(--ink); }
+.ld-head .day-date { font-size: var(--fs-s); color: var(--muted); }
+.ld.past .ld-head .day-name { font-weight: 600; color: var(--muted); }
+.ld-head .budget-btn { flex: 0 0 auto; width: auto; min-height: 44px; padding: 0 6px; gap: 6px; background: transparent; border: 0; }
+.ld-head .budget-bar { width: 56px; min-width: 56px; flex: none; }
+.ld-head .budget span { white-space: nowrap; }
+.ld-head .read-day-btn { flex: none; margin: 0; }
+.ld-row { display: grid; grid-template-columns: 7.2em minmax(0, 1fr); align-items: stretch; }
+.ld-row + .ld-row { border-top: 1px solid var(--line); }
+.ld-period { display: flex; align-items: flex-start; gap: .4em; padding: 13px 0 0 14px; font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+.ld-period .period-icon { width: 1.2em; height: 1.2em; flex: none; margin-top: .05em; }
+.cal-list .slot { margin: 0; border-radius: 0; border: 0; min-height: 48px; min-width: 0; padding: 6px 8px 6px 0; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.cal-list .slot:empty::before { content: attr(data-free); font-size: var(--fs-s); color: color-mix(in srgb, var(--muted) 70%, transparent); padding: 6px 0; }
+.cal-list .slot.drop-target { outline: 3px solid var(--accent); outline-offset: -3px; background: var(--accent-soft) !important; }
+.placing .cal-list .slot { cursor: copy; }
+.placing .cal-list .slot:empty::before { content: "+"; font-size: 1.2em; font-weight: 700; color: var(--accent); }
+.cal-list .activity-card { margin: 0; padding: 9px 11px; min-height: 44px; align-items: center; }
+.cal-list .activity-text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
+.cal-list .activity-name { font-size: 1em; line-height: 1.3; overflow-wrap: break-word; }
+.cal-list .activity-meta { display: inline-flex; font-size: var(--fs-s); opacity: .85; margin: 0; }
+.cal-list .rest-hint { font-size: var(--fs-s); color: var(--muted); padding-left: 2px; }
+.cal-list .slot.now { box-shadow: none; padding-bottom: 6px; }
+.cal-list .slot.now::after { display: none; }
+.ld-row.now { background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
+.ld-period { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .4em; align-items: start; align-content: start; }
+.ld-now { grid-column: 2; justify-self: start; margin: 4px 0 8px; padding: 0 .55em; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: .85em; line-height: 1.5; }
+
+/* My activities: one clear action per activity; the rarer ones fold under "More" (Dec 3 2026). */
+.library-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 14px 14px 12px; }
+.library-item .lib-icon { float: none; grid-row: span 2; width: 44px; height: 44px; }
+.lib-body { min-width: 0; }
+.lib-body h4 { margin: 2px 0 2px; font-size: 1.05em; }
+.lib-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 !important; font-size: var(--fs-s); color: var(--muted); }
+.lib-meta > span + span::before { content: "·"; margin-right: 8px; } /* the dot wraps with its words */
+.lib-meta .lib-energy { display: inline-flex; align-items: center; gap: .3em; font-weight: 600; color: var(--ink); }
+.lib-note { margin: 4px 0 0 !important; font-size: var(--fs-s); color: var(--muted); }
+.lib-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.lib-more { position: relative; }
+.lib-more > summary { list-style: none; display: inline-flex; align-items: center; gap: .35em; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); cursor: pointer; font-size: .94em; }
+.lib-more > summary::-webkit-details-marker { display: none; }
+.lib-more > summary .i { width: 1.1em; height: 1.1em; }
+.lib-more[open] > summary { background: var(--surface-2); }
+.lib-more-items { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; display: grid; gap: 4px; min-width: 200px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 32px -10px rgba(0, 0, 0, .3), 0 2px 6px rgba(0, 0, 0, .08); }
+.lib-more-items button { justify-content: flex-start; text-align: left; width: 100%; min-height: 46px; border-color: transparent; background: transparent; }
+.lib-more-items button:hover:not(:disabled) { background: var(--surface-2); }
+.lib-more-items button.danger { color: var(--high-ink); }
+.lib-more:not([open]) .lib-more-items { display: none; }
+.library-item:has(.lib-more[open]) { position: relative; z-index: 21; }
+.lib-energy { padding: 0 .45em; border-radius: 6px; }
+.library-item button.primary-soft { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong)); color: var(--ink); font-weight: 650; }
+
+/* ---------- The tour (Dec 3 2026): a spotlight that glides, dots, a picture per step, a closing card ---------- */
+.tour-overlay { background: transparent; }
+.tour-spot { position: fixed; z-index: 10001; pointer-events: none; border-radius: 14px;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent), 0 0 0 200vmax rgba(26, 28, 18, .58);
+  transition: top .42s cubic-bezier(.22, 1, .36, 1), left .42s cubic-bezier(.22, 1, .36, 1), width .42s cubic-bezier(.22, 1, .36, 1), height .42s cubic-bezier(.22, 1, .36, 1); }
+.tour-spot.gone { top: 50% !important; left: 50% !important; width: 0 !important; height: 0 !important; box-shadow: 0 0 0 200vmax rgba(26, 28, 18, .58); }
+.tour-tip { width: 380px; padding: 16px 18px 18px; border-radius: 18px; box-shadow: 0 18px 48px -12px rgba(0, 0, 0, .35), 0 2px 8px rgba(0, 0, 0, .12); }
+.tour-tip.enter { animation: tour-in .32s cubic-bezier(.22, 1, .36, 1); }
+@keyframes tour-in { from { opacity: 0; transform: translateY(8px); } }
+.tour-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.tour-badge { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.tour-badge .i { width: 22px; height: 22px; stroke-width: 2; }
+.tour-dots { display: flex; align-items: center; gap: 5px; flex: 1; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--line-strong) 70%, transparent); transition: width .3s ease, background-color .3s ease; }
+.tour-dots i.on { background: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+.tour-dots i.now { width: 20px; background: var(--accent); }
+.tour-tip .tour-skip { min-height: 40px; padding: 0 4px; font-size: var(--fs-s); color: var(--muted); }
+.tour-tip h3 { font-size: 1.2em; margin: 0 0 4px; text-wrap: balance; }
+.tour-tip .tour-text { margin: 0; color: var(--ink); max-width: 44ch; }
+.tour-tip .tour-actions { margin-top: 14px; }
+.tour-tip .tour-actions button { min-height: 46px; min-width: 96px; }
+.tour-tip.tour-end { top: 50% !important; left: 50% !important; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 26px 22px 22px; text-align: center; animation: tour-end-in .38s cubic-bezier(.22, 1, .36, 1); }
+@keyframes tour-end-in { from { opacity: 0; transform: translate(-50%, -46%) scale(.97); } }
+.tour-end .tour-badge.big { width: 56px; height: 56px; border-radius: 18px; margin: 0 auto 12px; background: var(--accent); color: var(--accent-ink); }
+.tour-end .tour-badge.big .i { width: 30px; height: 30px; stroke-width: 2.4; }
+.tour-end h3 { font-size: 1.35em; margin-bottom: 6px; }
+.tour-end .tour-text { margin: 0 auto 18px; color: var(--muted); }
+.tour-choices { display: grid; gap: 8px; text-align: left; }
+.tour-choices button { display: flex; align-items: center; justify-content: flex-start; text-align: left; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; border-radius: 14px; font-size: 1em; }
+.tour-choices button .i { width: 1.3em; height: 1.3em; flex: none; }
+.tour-choices button span { display: grid; gap: 1px; }
+.tour-choices button small { font-size: var(--fs-s); font-weight: 400; color: var(--muted); }
+@media (max-width: 599px), (max-height: 479px) {
+  .tour-tip.docked { left: 10px !important; right: 10px; padding: 14px 16px 16px; }
+  .tour-tip .tour-actions button { flex: 0 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot, .tour-dots i { transition: none; }
+  .tour-tip.enter, .tour-tip.tour-end { animation: none; }
+}
+
+/* Welcome questions on a phone (Dec 3 2026): a compact preview that stays at the top while the choices scroll, so
+   the effect of each choice is always in view and the preview is never cut in half. */
+@media (max-width: 599px) {
+  .setup-modal .setup-preview { position: sticky; top: 0; z-index: 2; padding: 10px; gap: 6px; box-shadow: 0 8px 16px -12px rgba(0, 0, 0, .35); }
+  .setup-modal .setup-pv-label { display: none; }
+  .setup-modal .setup-pv-card { padding: 10px 12px; gap: 6px; }
+  .setup-modal .setup-pv-item { padding: 6px 9px; }
+  .setup-modal .setup-pv-bar { gap: 2px; }
+}
+/* The smallest iPhones (320 pt wide): slightly narrower buttons so the week's dates are never cut. */
+@media (max-width: 374px) {
+  .calendar-toolbar { grid-template-columns: 44px minmax(0, 1fr) 44px 44px 44px; gap: 4px; }
+  #weekRangeLabel { font-size: .92em; white-space: nowrap; letter-spacing: -.01em; }
+  .calendar-toolbar button.round, .week-tools button { min-width: 0; }
+}

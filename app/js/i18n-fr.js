@@ -1234,5 +1234,13 @@ export const FR = {
   "Something I like": "Quelque chose que j’aime",
   "What works well for you, so we keep it.": "Ce qui marche bien pour vous, pour qu’on le garde.",
   "Something does not work, or you have an idea? Settings → Feedback → “Give feedback”. It takes a minute and helps us fix it.": "Quelque chose ne marche pas, ou vous avez une idée ? Réglages → Vos commentaires → « Donner mon avis ». Ça prend une minute et nous aide à corriger.",
+  "You are ready": "Tout est prêt",
+  "Your planner is set up. Where would you like to start?": "Votre planificateur est prêt. Par quoi voulez-vous commencer ?",
+  "Add my first activity": "Ajouter ma première activité",
+  "Practise once together": "M’exercer une fois, ensemble",
+  "About a minute": "Environ une minute",
+  "Look around on my own": "Explorer par moi-même",
+  "You can see the tour again any time: Help → Show the tour.": "Vous pouvez revoir la visite quand vous voulez : Aide → Voir la visite guidée.",
+  "More for {name}": "Plus pour {name}",
   // v0.14-end
 };

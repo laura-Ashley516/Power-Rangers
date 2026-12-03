@@ -16,10 +16,23 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const days = () => orderedDays(ctx.state.settings.weekStart);
 const box = 'style="width:24px;height:24px"';
 
+// "More" on an activity is a small menu: a tap anywhere else, or on one of its choices, closes it (Dec 3 2026).
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('.lib-more[open]').forEach((d) => {
+      if (!d.contains(e.target) || e.target.closest('.lib-more-items button')) d.open = false;
+    });
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lib-more[open]').forEach((d) => { d.open = false; }); });
+}
 export function renderLibrary() {
   // Every week or not is set on the week's cards (tap a card); an activity used by a weekly one cannot be deleted.
   const weekly = new Set(Object.values(ctx.state.series || {}).map((x) => x.item.activityId));
-  $('libraryList').innerHTML = ctx.state.library.map((a) => `<article class="library-item ${esc(a.energy)}"><span class="lib-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span><span class="chip e-${esc(a.energy)}">${shape(a.energy)} ${energyLabel(a.energy)}</span><h4>${esc(a.name)}</h4><p>${a.duration ? `${a.duration} min` : ''}${weekly.has(a.id) ? ` · ${t('in your week every week')}` : ''}${a.steps?.length && ctx.state.settings.showSteps !== false ? ` · ${t('{n} steps', { n: a.steps.length })}` : ''}${a.note ? `<br>${esc(a.note)}` : ''}</p><div class="row"><button class="small" data-add-to-schedule="${esc(a.id)}">${t('Add to the week')}</button><button class="small" data-split-library="${esc(a.id)}">${t('Split into parts')}</button><button class="small" data-edit-library="${esc(a.id)}">${t('Edit')}</button>${weekly.has(a.id) ? '' : `<button class="small danger" data-delete-library="${esc(a.id)}">${t('Delete')}</button>`}</div></article>`).join('') || `<p>${t('No activities yet. Create one to get started.')}</p>`;
+  // Dec 3 2026: lighter cards. The picture, the name, then energy and length on one line; one clear action
+  // ("Add to the week") and the rarer ones (split, edit, delete) folded under "More", so Delete is never the
+  // loudest thing on the page.
+  const meta = (a) => [`<span class="lib-energy e-${esc(a.energy)}">${shape(a.energy)} ${energyLabel(a.energy)}</span>`, a.duration ? `<span>${a.duration} min</span>` : '', weekly.has(a.id) ? `<span>${t('in your week every week')}</span>` : '', a.steps?.length && ctx.state.settings.showSteps !== false ? `<span>${t('{n} steps', { n: a.steps.length })}</span>` : ''].filter(Boolean).join(' ');
+  $('libraryList').innerHTML = ctx.state.library.map((a) => `<article class="library-item ${esc(a.energy)}"><span class="lib-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span><div class="lib-body"><h4>${esc(a.name)}</h4><p class="lib-meta">${meta(a)}</p>${a.note ? `<p class="lib-note">${esc(a.note)}</p>` : ''}</div><div class="lib-actions"><button class="small primary-soft" data-add-to-schedule="${esc(a.id)}">${t('Add to the week')}</button><details class="lib-more"><summary aria-label="${esc(t('More for {name}', { name: a.name }))}"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg><span>${t('More')}</span></summary><div class="lib-more-items"><button class="small" data-edit-library="${esc(a.id)}">${t('Edit')}</button><button class="small" data-split-library="${esc(a.id)}">${t('Split into parts')}</button>${weekly.has(a.id) ? '' : `<button class="small danger" data-delete-library="${esc(a.id)}">${t('Delete')}</button>`}</div></details></div></article>`).join('') || `<p>${t('No activities yet. Create one to get started.')}</p>`;
 }
 
 export function scheduleFromLibrary(activityId, day, period, opts) { placeInto('library', activityId, day, period, opts); }

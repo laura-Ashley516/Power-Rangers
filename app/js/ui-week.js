@@ -158,6 +158,12 @@ export function renderKey() {
 const stackedQuery = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 899px), (max-height: 479px)') : null;
 export const stackedWeek = () => !!stackedQuery?.matches;
 stackedQuery?.addEventListener?.('change', () => { if (ctx.state) renderWeek(); });
+// Dec 3 2026: on a phone, the week is a list, one section per day with its Morning, Afternoon and Evening one under
+// the other. Names have the whole width (no more "Physiotherap-y"), the duration shows, and today stands out.
+// The boxes are the same as in the big grid, so dragging, tap-to-place, "Now" and opening an activity all still work.
+const listQuery = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 599px), (max-height: 479px)') : null;
+export const listWeek = () => !!listQuery?.matches;
+listQuery?.addEventListener?.('change', () => { if (ctx.state) renderWeek(); });
 
 export function renderWeek() {
   const { state } = ctx;
@@ -186,7 +192,16 @@ export function renderWeek() {
     return `<div class="slot${c.isToday ? ' today' : ''}${now ? ' now' : ''}${i === 6 ? ' col-last' : ''}${pi === PERIODS.length - 1 ? ' row-last' : ''}" id="${slotId(c.day, period)}" data-day="${c.day}" data-period="${period}"${now ? ` data-now="${esc(t('Now'))}"` : ''} role="gridcell" aria-label="${now ? esc(t('Now')) + '. ' : ''}${esc(t('{day} {period}: {n} activities. Drop here.', { day: tDay(c.day), period: tPeriod(period), n: list.length }))}">${list.map((a, idx) => renderCard(a, c.day, period, idx, 'scheduled') + (a.energy === 'red' && c.check.restNeeded ? `<div class="rest-hint">${t('then 30 min rest')}</div>` : '')).join('')}</div>`;
   };
   const rows = PERIODS.map((period, pi) => periodCell(period, pi) + cols.map((c, i) => slotCell(c, period, pi, i)).join('')).join('');
-  if (stackedWeek()) {
+  if (listWeek()) {
+    grid.className = 'cal-list';
+    grid.removeAttribute('role');
+    const readBtn = (c) => `<button type="button" class="read-day-btn" data-read-day="${c.day}" aria-label="${esc(t('Read {day} aloud', { day: tDay(c.day) }))}"><svg class="i" aria-hidden="true"><use href="#i-speak"/></svg></button>`;
+    const dayHead = (c) => `<div class="ld-head"><button type="button" class="day-title" data-open-day="${c.day}" aria-label="${esc(t('Open {day} below', { day: tDay(c.day) }))}"><span class="day-name">${esc(tDay(c.day))}</span><span class="day-date">${c.isToday ? `<b class="today-word">${t('Today')}</b>` : esc(fmtDate(c.date, { month: 'short', day: 'numeric' }))}</span></button>${budgetHtml(c.check, { day: c.day, word: true })}${readBtn(c)}</div>`;
+    const row = (c, period, pi, i) => `<div class="ld-row${c.isToday && pi === nowPi ? ' now' : ''}"><div class="ld-period" aria-hidden="true">${PERIOD_ICON[period]}<span>${tPeriod(period)}</span>${c.isToday && pi === nowPi ? `<b class="ld-now">${t('Now')}</b>` : ''}</div>${slotCell(c, period, pi, i)}</div>`;
+    grid.innerHTML = cols.map((c, i) => `<section class="ld${c.isToday ? ' today' : ''}${c.isPast ? ' past' : ''}" aria-label="${esc(`${tDay(c.day)} ${fmtDate(c.date, { month: 'long', day: 'numeric' })}`)}">${dayHead(c)}${PERIODS.map((p, pi) => row(c, p, pi, i)).join('')}</section>`).join('');
+    grid.querySelectorAll('[role="gridcell"]').forEach((el) => el.removeAttribute('role'));
+    grid.querySelectorAll('.slot').forEach((el) => { el.dataset.free = t('Free'); });
+  } else if (stackedWeek()) {
     // Phone (v0.14, Dec 2 2026): the whole week on one screen, like a small paper calendar turned on its side:
     // one row per day, Morning / Afternoon / Evening as three columns. Before, each day filled a whole screen and
     // only one day was visible at a time. Same boxes as the big grid, so dragging, tap-to-place and opening an
