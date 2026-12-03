@@ -1289,3 +1289,12 @@ body:not(.team-mode) .team-only { display: none !important; }
   .settings .setting-row:has(> select) > select { width: 100%; max-width: none; }
 }
 html[lang="fr"] .ld-row { grid-template-columns: 8.3em minmax(0, 1fr); } /* "Après-midi" on one line */
+/* Code review (Dec 3 2026): on an iPhone, "vh" ignores Safari's toolbars, so a tall window's buttons could sit off
+   screen. "dvh" is the height really visible. */
+@supports (height: 100dvh) {
+  .modal { max-height: calc(100dvh - 32px); }
+  .modal.more-sheet { max-height: 85dvh; }
+}
+/* Phone list: a long day name never runs under its energy words; the words go to the next line instead. */
+.ld-head { flex-wrap: wrap; row-gap: 0; }
+.ld-head .day-title { flex: 1 0 auto; }

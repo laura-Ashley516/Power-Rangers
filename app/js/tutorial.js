@@ -75,7 +75,7 @@ function offerLoad() {
       closeModal();
       commit(state);
       toast(t('Your planner is loaded. Always open it from this icon now.'), 6000);
-    } catch (err) { toast(t(err.message)); }
+    } catch (err) { toast(err instanceof SyntaxError ? t('This file is not a planner backup.') : t(err.message)); }
   };
 }
 

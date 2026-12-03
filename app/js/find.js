@@ -76,7 +76,7 @@ function activities() {
 const toolCard = (tool) => `<div class="ans">${icon(tool.icon)}<b>${esc(tool.title())}</b><p>${esc(tool.say())}</p><button type="button" class="primary small" data-tool="${tool.id}">${esc(tool.btn())}</button></div>`;
 const actCard = (a) => a.day
   ? `<div class="ans">${icon('i-act')}<b>${esc(a.name)}</b><p>${esc(a.when)}</p><button type="button" class="primary small" data-open-day-find="${a.day}">${t('Open')}</button></div>`
-  : `<div class="ans">${icon('i-act')}<b>${esc(a.name)}</b><p>${t('Not planned this week.')}</p><button type="button" class="primary small" data-place="${a.libraryId}">${t('Plan it')}</button></div>`;
+  : `<div class="ans">${icon('i-act')}<b>${esc(a.name)}</b><p>${t('Not planned this week.')}</p><button type="button" class="primary small" data-place="${esc(a.libraryId)}">${t('Plan it')}</button></div>`;
 const chips = (ids) => `<div class="find-chips">${ids.map((id) => TOOLS.find((x) => x.id === id)).map((x) => `<button type="button" data-tool="${x.id}">${icon(x.icon)}${esc(x.title())}</button>`).join('')}</div>`;
 
 export function openFind() {

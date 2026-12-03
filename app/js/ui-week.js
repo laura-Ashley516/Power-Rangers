@@ -87,12 +87,19 @@ export function readDayAloud(day) {
   const text = list.length
     ? `${tDay(day)}. ${list.join('. ')}. ${dayWord(check)}.`
     : `${tDay(day)}. ${t('Free day.')}`;
-    const u = new SpeechSynthesisUtterance(text);
-u.lang = ctx.state.settings.lang === 'fr' ? 'fr-FR' : 'en-US';
-const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.startsWith(u.lang.slice(0, 2)));
-if (v) u.voice = v;
-speechSynthesis.cancel();
-setTimeout(() => speechSynthesis.speak(u), 50);
+  speechSynthesis.cancel();
+  setTimeout(() => speechSynthesis.speak(utter(text)), 50); // Safari drops a sentence spoken right after cancel()
+}
+// Dec 3 2026: the planner's language, and a voice that lives on the device (an online voice would send the words
+// out, and the first voice in Apple's list can be a novelty one). The system's default voice for the language first.
+function utter(text) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = ctx.state.settings.lang === 'fr' ? 'fr-FR' : 'en-US';
+  const two = u.lang.slice(0, 2);
+  const local = speechSynthesis.getVoices().filter((x) => x.lang?.toLowerCase().startsWith(two) && x.localService !== false);
+  const v = local.find((x) => x.default) || local.find((x) => x.lang === u.lang) || local[0];
+  if (v) u.voice = v;
+  return u;
 }
 // Only a sentence that starts with "read" / "lis" ("Read my Monday", "Please read the week", "Lis lundi") is a
 // read command, so "Add reading club on Monday" stays a normal change.
@@ -110,7 +117,7 @@ export function readWeekAloud() {
   days().forEach((day) => {
     const list = PERIODS.flatMap((p) => (ctx.state.schedule[day]?.[p] || []).map((a) => `${nameText(a.name)}, ${tPeriod(p)}`));
     const text = list.length ? `${tDay(day)}. ${list.join('. ')}.` : `${tDay(day)}. ${t('Free day.')}`;
-    speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    speechSynthesis.speak(utter(text));
   });
 }
 
@@ -172,7 +179,8 @@ export function renderWeek() {
   const first = weekStart();
   const last = new Date(first);
   last.setDate(last.getDate() + 6);
-  $('weekRangeLabel').textContent = `${formatShortDate(first)} – ${first.getMonth() === last.getMonth() ? last.getDate() : formatShortDate(last)}`;
+  const range = `${formatShortDate(first)} – ${first.getMonth() === last.getMonth() ? last.getDate() : formatShortDate(last)}`;
+  if ($('weekRangeLabel').textContent !== range) $('weekRangeLabel').textContent = range; // read out only when it changes
   const todayKey = dateKey(new Date());
   const nowPi = currentPeriodIndex(new Date()); // the time of day now: outlined in today's column, with a "Now" tag
   const cols = days().map((day, i) => {

@@ -32,9 +32,16 @@ export function openFeedback() {
     b.onclick = () => {
       const url = feedbackLink(b.dataset.kind);
       if (!url) { toast(t('The feedback form is not ready yet. Thank you for trying!')); return; }
-      const w = window.open(url, '_blank', 'noopener');
+      // A real link opening a new page (window.open with "noopener" always returns nothing, so the old "blocked?"
+      // test sent the planner itself to the form too). The planner stays where it was.
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.append(link);
+      link.click();
+      link.remove();
       closeModal();
-      if (!w) location.href = url; // a blocked new page: open it here instead (Back comes back to the planner)
     };
   });
   modal.querySelector('[data-kind]')?.focus();

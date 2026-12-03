@@ -937,5 +937,22 @@ console.log('\n0.16.1: shorter first visit, phone review fixes, printing on phon
   check('on a phone, the two big top buttons show on the Week only', /body\[data-view\]:not\(\[data-view="weekly"\]\) \.top-buttons \{ display: none; \}/.test(css));
 }
 
+console.log('\n0.16.1: code review fixes (Dec 3 2026)');
+{
+  const fs = await import('node:fs');
+  const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  check('the voice-note window stops the microphone however it closes (tap outside, Escape, a button)',
+    /\{ onClose: \(\) => cleanUp\(\) \}/.test(src('voice/recorder.js')) && /export function closeModal\(\) \{\s*runOnClose\(\);/.test(src('ui-kit.js')));
+  check('feedback opens in a new page and the planner stays (no window.open "noopener" test)', /link\.target = '_blank';/.test(src('feedback.js')) && !/location\.href = url/.test(src('feedback.js')));
+  check('the example week never shows an activity twice (same id or same name in either language)', /!ids\.has\(x\.id\) && !names\.has/.test(src('setup.js')));
+  check('offline files are fetched with the version in the address; lookups ignore it', /v=\$\{CACHE\}/.test(sw) && /caches\.match\('\.\/index\.html', \{ ignoreSearch: true \}\)/.test(sw));
+  check('windows fit the visible iPhone screen (dvh)', /\.modal \{ max-height: calc\(100dvh - 32px\); \}/.test(css));
+  check('read aloud uses an on-device voice in the planner\'s language, for a day and the week', /x\.localService !== false/.test(src('ui-week.js')) && /speechSynthesis\.speak\(utter\(text\)\)/.test(src('ui-week.js')));
+  check('the reminder sound wakes up again after the screen locks', /sound\.state !== 'running' && sound\.state !== 'closed'/.test(src('reminders.js')));
+  check('blocked session storage never stops the planner from starting', !/^\s*sessionStorage\.(clear|setItem|getItem)/m.test(src('main.js').replace(/try \{[^}]*\}/g, '')));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

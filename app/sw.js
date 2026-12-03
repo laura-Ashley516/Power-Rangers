@@ -21,7 +21,9 @@ const APP_FILES = [
 
 self.addEventListener('install', (event) => {
   // cache: 'reload' = always fetch fresh files from the network, never an older copy the browser kept.
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP_FILES.map((u) => new Request(u, { cache: 'reload' })))));
+  // Dec 3 2026: the version is in each address (?v=…), so GitHub's servers can never hand back a 10-minute-old copy
+  // of a file under the new version. Lookups ignore the ?v=… part.
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP_FILES.map((u) => new Request(`${u}${u.includes('?') ? '&' : '?'}v=${CACHE}`, { cache: 'reload' })))));
   // No skipWaiting() here: main.js chooses the moment (see the update code there).
 });
 
@@ -47,7 +49,7 @@ self.addEventListener('fetch', (event) => {
         const keep = /\/models\/wake\/[^/]+\.onnx$/.test(url.pathname) ? RUNTIME : CACHE;
         if (res.ok) { const copy = res.clone(); caches.open(keep).then((c) => c.put(req, copy)); }
         return res;
-      }).catch(() => caches.match('./index.html'))),
+      }).catch(() => caches.match('./index.html', { ignoreSearch: true }))),
     );
     return;
   }

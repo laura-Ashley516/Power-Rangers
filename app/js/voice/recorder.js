@@ -160,10 +160,13 @@ export function openVoiceModal(opts) {
       <div class="field"><label for="typedCommand">${t('What should change?')}</label><textarea id="typedCommand" rows="2" placeholder="${esc(t('e.g. Add laundry on Saturday morning'))}"></textarea></div>
       <div class="modal-actions" style="justify-content:flex-start"><button type="button" id="applyTyped" class="primary">${t('Apply')}</button></div>
     </details>
-    <div class="modal-actions"><button type="button" id="closeVoice">${t('Close')}</button></div>`);
+    <div class="modal-actions"><button type="button" id="closeVoice">${t('Close')}</button></div>`, { onClose: () => cleanUp() });
 
   const status = $('recStatus');
   let recorder = null, timer = null, startedAt = 0, lastMaxLevel = 0;
+  // However the window closes: stop the timer and the microphone, stop listening for status (once).
+  let cleaned = false;
+  function cleanUp() { if (cleaned) return; cleaned = true; clearInterval(timer); recorder?.cancel(); unsub(); }
 
   const unsub = onStatus((s) => {
     if (s.state === 'downloading') status.textContent = t('Preparing speech understanding (first time only)… {p} %', { p: Math.round((s.progress || 0) * 100) });
@@ -197,7 +200,7 @@ export function openVoiceModal(opts) {
     showResults(done);
   }
 
-  $('closeVoice').onclick = () => { clearInterval(timer); recorder?.cancel(); unsub(); closeModal(); refreshWaiting(); };
+  $('closeVoice').onclick = () => { cleanUp(); closeModal(); refreshWaiting(); };
 
   $('recBtn').onclick = async () => {
     if (recorder?.recording) { finish(); return; }
@@ -220,6 +223,7 @@ export function openVoiceModal(opts) {
     let heard = false, quietSince = 0;
     timer = setInterval(() => {
       // Volume bar: speech is usually 0.02-0.2, so the scale is stretched for quiet microphones.
+      if (!$('recLevel')) { cleanUp(); return; } // the window is gone
       if (recorder) $('recLevel').style.width = Math.min(100, Math.round(Math.sqrt(recorder.level) * 220)) + '%';
       const s = Math.floor((Date.now() - startedAt) / 1000);
       $('recTimer').textContent = t('{s} s of {n}', { s, n: MAX_RECORDING_SECONDS });
@@ -260,7 +264,7 @@ export function openVoiceModal(opts) {
       $('recResults').innerHTML = `<div class="confirm-box"><strong>${t('You already asked for this a moment ago.')}</strong><ul class="result-list">${(note.repeats || []).map((x) => `<li class="ok">${esc(x)}</li>`).join('')}</ul><p class="muted">${t('It is already in your week, or waiting for your OK. Nothing is done twice.')}</p>
         <div class="modal-actions" style="justify-content:flex-start"><button type="button" class="primary" id="voiceOk">${t('OK')}</button><button type="button" id="voiceAgain">${t('Do it anyway')}</button></div></div>`;
       $('voiceOk').focus();
-      $('voiceOk').onclick = () => { clearInterval(timer); unsub(); closeModal(); refreshWaiting(); };
+      $('voiceOk').onclick = () => { cleanUp(); closeModal(); refreshWaiting(); };
       $('voiceAgain').onclick = async () => showResults(await doAnyway(note.id));
       return;
     }
@@ -293,7 +297,7 @@ export function openVoiceModal(opts) {
 // One line per command: done (with Undo, and "for this week only" for a weekly activity), or not done and why.
 export function renderResults(results = []) {
   return `<ul class="result-list">${results.map((r) => {
-    if (r.ok) return `<li class="ok"><strong>✓ ${t('Done:')} ${esc(r.summary)}.</strong>${r.notice ? `<br>${esc(r.notice)}` : ''}${r.warnings?.length ? `<br><small>${t('Note:')} ${esc(r.warnings[0])}</small>` : ''} <button type="button" class="small" data-undo="${r.changeId}">${t('Undo')}</button></li>`;
+    if (r.ok) return `<li class="ok"><strong>✓ ${t('Done:')} ${esc(r.summary)}.</strong>${r.notice ? `<br>${esc(r.notice)}` : ''}${r.warnings?.length ? `<br><small>${t('Note:')} ${esc(r.warnings[0])}</small>` : ''} <button type="button" class="small" data-undo="${esc(r.changeId)}">${t('Undo')}</button></li>`;
     return `<li class="todo"><strong>${t('Not changed:')}</strong> ${esc(r.reason)}${r.text ? ` <small>(“${esc(r.text)}”)</small>` : ''}</li>`;
   }).join('')}</ul>`;
 }

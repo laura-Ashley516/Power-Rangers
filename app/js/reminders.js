@@ -43,10 +43,13 @@ let shown = null; // { r, at }
 // A soft two-note sound (no file to download). Made on the first tap: iPads play sound only after one.
 let sound = null;
 const prepareSound = () => {
-  if (sound) return;
+  // Dec 3 2026: every tap wakes the sound up again. iPadOS pauses it when the screen locks, and before, it stayed
+  // silent for the rest of the visit.
+  if (sound) { if (sound.state !== 'running' && sound.state !== 'closed') sound.resume().catch(() => {}); return; }
   try { const AC = window.AudioContext || window.webkitAudioContext; sound = new AC(); sound.resume().catch(() => {}); } catch (e) { sound = null; }
 };
-['touchend', 'click', 'keydown'].forEach((type) => document.addEventListener(type, prepareSound, { capture: true, once: true }));
+['touchend', 'click', 'keydown'].forEach((type) => document.addEventListener(type, prepareSound, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && sound) prepareSound(); });
 function chime() {
   if (!sound || sound.state !== 'running') return;
   const now = sound.currentTime;

@@ -15,7 +15,7 @@
 
 import { ctx, commit, snapshotUndo, undo } from './context.js';
 import { $, esc, shape, toast, showPanelModal, closeModal } from './ui-kit.js';
-import { t, periodHours, tPeriod, clock } from './i18n.js';
+import { t, periodHours, tPeriod, clock, nameText } from './i18n.js';
 import { currentLimit, explainHtml, choicesHtml, saveLevel, levelName, syncDayLimit } from './energy-level.js';
 import { sampleWeek, isScheduleEmpty } from './store.js';
 
@@ -137,8 +137,12 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
   const withExample = (state) => {
     if (!a.example || !isScheduleEmpty(state.schedule)) return state;
     const ex = sampleWeek();
-    const known = new Set(ex.library.map((x) => x.name.toLowerCase()));
-    return { ...state, schedule: ex.schedule, series: ex.series || {}, library: [...ex.library, ...state.library.filter((x) => !known.has(x.name.toLowerCase()))] };
+    // Her everyday activities stay, except the ones the example already has (same id, or the same name in
+    // English or French: "Walk" / "Marche"), so no activity shows twice.
+    const ids = new Set(ex.library.map((x) => x.id));
+    const names = new Set(ex.library.flatMap((x) => [x.name.toLowerCase(), nameText(x.name).toLowerCase()]));
+    const keep = state.library.filter((x) => !ids.has(x.id) && !names.has(x.name.toLowerCase()) && !names.has(nameText(x.name).toLowerCase()));
+    return { ...state, schedule: ex.schedule, series: ex.series || {}, library: [...ex.library, ...keep] };
   };
   const finish = () => {
     snapshotUndo();

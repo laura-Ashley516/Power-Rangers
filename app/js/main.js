@@ -282,7 +282,7 @@ $('preloadModelBtn').onclick = () => preload(ctx.state.settings.speechModel);
 $('resetBtn').onclick = () => {
   if (!confirm(t('Start again with an empty week? Your current week and activities are replaced. (A safety copy is kept.)'))) return;
   keepSafetyCopy(ctx.state, 'before a reset');
-  sessionStorage.clear();
+  try { sessionStorage.clear(); } catch (e) { /* storage blocked */ }
   const keep = ctx.state.settings;
   ctx.weekOffset = 0; ctx.undoStack = []; ctx.placing = null;
   const state = fresh();
@@ -327,7 +327,7 @@ $('importInput').onchange = async (e) => {
   try {
     const state = await importBackup(file);
     if (confirm(t('Replace the planner with this backup?'))) { keepSafetyCopy(ctx.state, 'before loading a backup'); ctx.weekOffset = 0; ctx.undoStack = []; commit(toThisWeek(state).state); toast(t('Backup loaded.')); }
-  } catch (err) { toast(t(err.message)); }
+  } catch (err) { toast(err instanceof SyntaxError ? t('This file is not a planner backup.') : t(err.message)); } // not the JSON parser's English words
   e.target.value = '';
 };
 $('connectBtn').onclick = connect;
@@ -562,7 +562,7 @@ if ('serviceWorker' in navigator) {
       if (!reg.waiting || !navigator.serviceWorker.controller) return;
       if (!force && busy()) return;
       if (force || (!touched && justShown()) || document.visibilityState === 'hidden') {
-        sessionStorage.setItem('pwr-updated', '1');
+        try { sessionStorage.setItem('pwr-updated', '1'); } catch (e) { /* storage blocked */ }
         reg.waiting.postMessage('SKIP_WAITING');
       }
     };
@@ -571,10 +571,10 @@ if ('serviceWorker' in navigator) {
       reloading = true;
       location.reload();
     });
-    if (sessionStorage.getItem('pwr-updated')) {
-      sessionStorage.removeItem('pwr-updated');
-      setTimeout(() => toast(t('The planner was updated (version {v}).', { v: APP_VERSION })), 600);
-    }
+    // Storage can be blocked (private browsing): then no "updated" message, but the offline copy still registers.
+    let updated = false;
+    try { updated = !!sessionStorage.getItem('pwr-updated'); if (updated) sessionStorage.removeItem('pwr-updated'); } catch (e) { /* storage blocked */ }
+    if (updated) setTimeout(() => toast(t('The planner was updated (version {v}).', { v: APP_VERSION })), 600);
     navigator.serviceWorker.register('./sw.js').then((reg) => {
       applyUpdate(reg);
       reg.addEventListener('updatefound', () => {

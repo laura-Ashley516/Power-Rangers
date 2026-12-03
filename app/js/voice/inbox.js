@@ -94,7 +94,7 @@ function renderChangeLog() {
   const log = ctx.state.changeLog || [];
   $('changeLog').innerHTML = log.length ? `<ul class="result-list">${log.slice(0, 15).map((e) => `
     <li class="${e.undone ? 'undone' : 'ok'}">${e.undone ? '↺' : '✓'} ${esc(e.summary)} <small class="muted">${when(e.at)}${e.heard ? ` · ${t('heard')} “${esc(e.heard)}”` : ''}</small>
-    ${e.undone ? `<small> (${t('undone')})</small>` : `<button type="button" class="small" data-undo="${e.id}">${t('Undo')}</button>`}</li>`).join('')}</ul>` : `<p class="empty-state">${t('No changes from voice yet.')}</p>`;
+    ${e.undone ? `<small> (${t('undone')})</small>` : `<button type="button" class="small" data-undo="${esc(e.id)}">${t('Undo')}</button>`}</li>`).join('')}</ul>` : `<p class="empty-state">${t('No changes from voice yet.')}</p>`;
 }
 
 export async function updateCount() {

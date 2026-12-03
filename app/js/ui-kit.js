@@ -62,7 +62,12 @@ let opener = null;
 const rememberOpener = () => { if (!$('modalRoot').innerHTML) opener = document.activeElement; };
 
 // Form modal. onSubmit receives FormData; return false to keep the modal open.
+// Dec 3 2026: a window can say what to do however it is closed (button, tap outside, Escape). Before, closing the
+// voice-note window by tapping outside left the microphone recording until the iPad ran out of memory.
+let onCloseFn = null;
+const runOnClose = () => { const f = onCloseFn; onCloseFn = null; try { f?.(); } catch (e) { console.warn('Window clean-up failed:', e); } };
 export function showModal(title, body, onSubmit, { submitLabel = t('Save') } = {}) {
+  runOnClose(); // a window replaced by another one is closed properly too
   rememberOpener();
   const root = $('modalRoot');
   root.innerHTML = `<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">${title}</h2><form id="modalForm">${body}<div class="modal-actions"><button type="button" id="cancelModal">${t('Cancel')}</button><button class="primary" type="submit">${submitLabel}</button></div></form></div></div>`;
@@ -73,15 +78,18 @@ export function showModal(title, body, onSubmit, { submitLabel = t('Save') } = {
 }
 
 // Free-form modal (no form). Returns the dialog element so the caller can wire buttons.
-export function showPanelModal(title, html) {
+export function showPanelModal(title, html, { onClose = null } = {}) {
+  runOnClose();
   rememberOpener();
   const root = $('modalRoot');
   root.innerHTML = `<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="panelModalTitle"><h2 id="panelModalTitle">${title}</h2>${html}</div></div>`;
   root.querySelector('.modal-backdrop').addEventListener('click', (e) => { if (e.target.classList.contains('modal-backdrop')) closeModal(); });
+  onCloseFn = onClose;
   return root.querySelector('.modal');
 }
 
 export function closeModal() {
+  runOnClose();
   $('modalRoot').innerHTML = '';
   const back = opener;
   opener = null;
