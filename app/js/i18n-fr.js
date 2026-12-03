@@ -1197,5 +1197,12 @@ export const FR = {
   "Play": "Écouter",
   "This note has no sound.": "Cette note n’a pas de son.",
   "The sound could not be played.": "Le son n’a pas pu être joué.",
+  // v0.14.11
+  "The device’s SD card is not working, so it cannot save the week or voice notes. Push the card in fully. If that does not help, switch the device off and on again.": "La carte SD de l’appareil ne fonctionne pas, donc il ne peut pas enregistrer la semaine ni les notes vocales. Enfoncez bien la carte. Si cela ne suffit pas, éteignez l’appareil puis rallumez-le.",
+  "The device holds 35 activities at most.": "L’appareil garde 35 activités au maximum.",
+  "One activity name is too long for the device. Make it shorter.": "Le nom d’une activité est trop long pour l’appareil. Raccourcissez-le.",
+  "Part of the week was lost on the way to the device. Press Sync now to send it again.": "Une partie de la semaine s’est perdue en route vers l’appareil. Touchez « Synchroniser » pour l’envoyer de nouveau.",
+  "copied in {s} s": "copiée en {s} s",
+  "understood in {s} s": "comprise en {s} s",
   // v0.14-end
 };

@@ -16,6 +16,12 @@ const STATUS_TEXT = {
   repeat: 'Same as an earlier note', declined: 'You said no',
 };
 const when = (at) => `${fmtDate(new Date(at), { weekday: 'short' })} ${fmtTime(new Date(at))}`;
+// Dec 2 2026: how long the note took, so the wait can be measured instead of guessed.
+const secsOf = (ms) => Math.max(1, Math.round(ms / 1000));
+const timing = (n) => {
+  const parts = [n.copyMs ? t('copied in {s} s', { s: secsOf(n.copyMs) }) : '', n.understandMs ? t('understood in {s} s', { s: secsOf(n.understandMs) }) : ''].filter(Boolean);
+  return parts.length ? ` <small class="muted">${parts.join(' · ')}</small>` : '';
+};
 const statusText = (st) => t(STATUS_TEXT[st] || st);
 
 // Dec 2 2026: one shared player. Before, every note's sound was copied into the page at every redraw and never let
@@ -50,7 +56,7 @@ export async function renderVoiceView() {
   const toConfirm = notes.filter((n) => n.status === 'confirm');
   $('confirmList').innerHTML = toConfirm.length ? `${toConfirm.length > 1 ? `<button type="button" class="primary" data-confirm-all>${t('Do them all')}</button>` : ''}${toConfirm.map((n) => `
     <article class="note-card">
-      <div class="note-head"><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong></div>
+      <div class="note-head"><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong>${timing(n)}</div>
       <p class="muted">“${esc(n.transcript)}”</p>
       <ul class="result-list">${(n.plan || []).filter((p) => p.ok).map((p) => `<li class="ok">${esc(p.summary)}</li>`).join('')}</ul>
       ${n.repeats?.length ? `<p class="muted">${t('Already asked in an earlier note, so not counted twice:')} ${n.repeats.map(esc).join(', ')}</p>` : ''}
@@ -59,7 +65,7 @@ export async function renderVoiceView() {
   const toSort = notes.filter((n) => ['to-sort', 'partly', 'error'].includes(n.status)); // "Listening…" is not hers to sort
   $('toSortList').innerHTML = toSort.length ? toSort.map((n) => `
     <article class="note-card">
-      <div class="note-head"><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong><span class="badge">${statusText(n.status)}</span></div>
+      <div class="note-head"><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong>${timing(n)}<span class="badge">${statusText(n.status)}</span></div>
       ${playButton(n)}
       ${n.error ? `<p class="muted">${esc(n.error)}</p>` : ''}
       ${renderResults((n.results || []).filter((r) => !r.ok))}
@@ -69,7 +75,7 @@ export async function renderVoiceView() {
 
   $('notesList').innerHTML = notes.length ? notes.map((n) => `
     <article class="note-row">
-      <div><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong> <span class="badge">${statusText(n.status)}</span>
+      <div><strong>${n.source === 'device' ? t('From the device') : t('Recorded on the iPad')} · ${when(n.recordedAt)}</strong>${timing(n)} <span class="badge">${statusText(n.status)}</span>
       <p class="muted">${n.transcript ? '“' + esc(n.transcript) + '”' : t('No words yet.')}</p>
       ${n.status === 'repeat' ? `<p class="muted">${t('You already asked for this in an earlier note, so it was not done twice.')}</p>` : ''}</div>
       <div class="row">${playButton(n)}${n.status === 'repeat' ? `<button class="small" data-anyway="${n.id}">${t('Do it anyway')}</button>` : ''}${n.status === 'error' ? `<button class="small" data-reprocess="${n.id}">${t('Listen again')}</button>` : ''}<button class="small danger" data-delete-note="${n.id}">${t('Delete')}</button></div>
@@ -110,6 +116,8 @@ let listening = 0; // notes being understood right now (from the device, by them
 let copying = null; // { i, n, p }: a note being copied from the device right now
 // "Getting your voice note from the device… 40 %": waiting feels shorter when it is visibly moving (Nov 30 2026).
 export function showCopying(c) { copying = c; renderBanner(); }
+const NEW_BANNER_MS = 60 * 1000;
+let newSeen = { count: 0, at: 0 }, newTimer = null;
 export function renderBanner() {
   if (copying && !listening && !waitingOk) {
     const { i, n, p } = copying;
@@ -126,7 +134,11 @@ export function renderBanner() {
   }
   let count = 0;
   DAYS.forEach((d) => PERIODS.forEach((p) => ctx.state.schedule[d][p].forEach((a) => a.voiceNew && count++)));
-  $('voiceBanner').innerHTML = count ? `<div class="voice-banner"><p><strong>${t('From your voice notes:')}</strong> ${t(count === 1 ? '{n} activity was added or moved. It is marked “new”.' : '{n} activities were added or moved. They are marked “new”.', { n: count })}</p><button data-view-voice>${t('See changes')}</button><button data-clear-new>${t('Got it')}</button></div>` : '';
+  // Dec 2 2026: this message goes after a minute (the "new" marks stay on the activities). Messages that need her
+  // OK stay until she answers.
+  if (count > newSeen.count) { newSeen = { count, at: Date.now() }; clearTimeout(newTimer); newTimer = setTimeout(renderBanner, NEW_BANNER_MS + 100); }
+  else if (count < newSeen.count) newSeen.count = count;
+  $('voiceBanner').innerHTML = count && Date.now() - newSeen.at < NEW_BANNER_MS ? `<div class="voice-banner"><p><strong>${t('From your voice notes:')}</strong> ${t(count === 1 ? '{n} activity was added or moved. It is marked “new”.' : '{n} activities were added or moved. They are marked “new”.', { n: count })}</p><button data-view-voice>${t('See changes')}</button><button data-clear-new>${t('Got it')}</button></div>` : '';
 }
 
 export function clearNewMarks() {

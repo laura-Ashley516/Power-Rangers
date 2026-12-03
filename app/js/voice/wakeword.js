@@ -28,6 +28,7 @@ const COOLDOWN_MS = 3000;
 let detector = null, word = null, loading = null;
 let audio = null;       // { stream, ctx, node, source }
 let buffer = new Float32Array(0), busy = false, paused = false, lastHit = 0;
+let holds = 0; // Dec 2 2026: > 0 while a voice note is copied or understood (holdListening)
 let onWake = () => {};
 let needsTap = false;   // the iPad holds sound until a tap (nothing started yet)
 let needsResume = false; // listening was paused (screen off, other app) and the iPad wants a tap to resume
@@ -68,7 +69,7 @@ async function feed(samples16k) {
   if (busy) return;           // still working on the last step: the sound waits in the buffer
   busy = true;
   try {
-    while (buffer.length >= CHUNK && !paused) {
+    while (buffer.length >= CHUNK && !paused && !holds) {
       const chunk = buffer.slice(0, CHUNK);
       buffer = buffer.slice(CHUNK);
       const score = await detector.process(chunk);
@@ -124,7 +125,7 @@ async function startListening_() {
     const source = ac.createMediaStreamSource(stream);
     const node = ac.createScriptProcessor(4096, 1, 1); // same method as the voice recorder (works on every iPad browser)
     const resample = new To16k(ac.sampleRate); // smoothed, blocks joined (wakeword-core.js, Dec 2 2026)
-    node.onaudioprocess = (e) => { if (!paused && detector) feed(resample.push(e.inputBuffer.getChannelData(0))); };
+    node.onaudioprocess = (e) => { if (!paused && !holds && detector) feed(resample.push(e.inputBuffer.getChannelData(0))); };
     source.connect(node);
     node.connect(ac.destination); // silent output; needed for the browser to run it
     audio = { stream, ctx: ac, node, source };
@@ -179,6 +180,15 @@ export function pauseListening(on) {
   buffer = new Float32Array(0);
   if (!on && detector) detector.reset();
   renderIndicator();
+}
+
+// Dec 2 2026: while a voice note from the device is copied or understood, the wake word waits. Both at once made
+// the iPad slow, and they used the most memory at the same moment (the iPad then closed and reopened the planner).
+// Her own voice-note window already pauses it. The microphone stays on, so listening resumes with no tap.
+export function holdListening(on) {
+  holds = Math.max(0, holds + (on ? 1 : -1));
+  buffer = new Float32Array(0);
+  if (!holds && detector) detector.reset();
 }
 
 // The switch at the top: always shown (when this browser can listen), on or off in one tap.

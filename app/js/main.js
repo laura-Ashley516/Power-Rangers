@@ -27,6 +27,7 @@ import { maybeStartTutorial, startLiveTour } from './tutorial.js';
 import { startPractice } from './practice.js';
 import { openEnergyLevel, levelName, syncDayLimit } from './energy-level.js';
 import { openSetup } from './setup.js';
+import { startLifeLog } from './lifelog.js';
 import { openFind } from './find.js';
 
 ctx.state = load();
@@ -515,6 +516,7 @@ window.addEventListener('storage', (e) => {
   ctx.state = toThisWeek(next).state;
   render(); // no save here: the other tab already saved it (saving back would bounce between the tabs)
 });
+startLifeLog(); // what the planner was doing if the iPad closes it (device check → Copy the results)
 startReminders();
 startNotePickup(); // over Wi-Fi: the device's voice notes arrive by themselves
 initWakeWord(() => openVoiceModal({ autoStart: true })); // "Hey Cal" (only if she turned it on)

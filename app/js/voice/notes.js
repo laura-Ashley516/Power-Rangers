@@ -11,6 +11,8 @@ import { uid } from '../store.js';
 import { parse } from './parser.js';
 import { transcribe } from './transcribe.js';
 import { toast } from '../ui-kit.js';
+import { holdListening } from './wakeword.js';
+import { begin, end } from '../lifelog.js';
 import { parseReadCommand, readDayAloud, readWeekAloud } from '../ui-week.js';
 
 // ---------- storage ----------
@@ -99,8 +101,8 @@ async function updateNote(id, patch) {
 // bytes: ArrayBuffer (stored as-is; Blobs in IndexedDB are unreliable on some iPad browsers)
 // deviceKey: which recording on the device this is ("id|time|bytes"), so a note copied twice (the device did not
 // hear "delete it" the first time) is kept once.
-export async function saveNote({ source, bytes, mime, recordedAt, deviceKey = null }) {
-  const note = { id: uid(), source, bytes, mime, recordedAt: recordedAt || Date.now(), receivedAt: Date.now(), status: 'new', transcript: '', results: [], deviceKey };
+export async function saveNote({ source, bytes, mime, recordedAt, deviceKey = null, copyMs = null }) {
+  const note = { id: uid(), source, bytes, mime, recordedAt: recordedAt || Date.now(), receivedAt: Date.now(), status: 'new', transcript: '', results: [], deviceKey, copyMs };
   await run('readwrite', (s) => s.put(note));
   changed();
   return note;
@@ -273,18 +275,26 @@ export async function processNote(id) {
       toast(t('This iPad ran low on memory while understanding a voice note, so the planner restarted. It now uses the small speech model (Settings → Voice).'), 8000);
     }
     await updateNote(id, { status: 'transcribing', error: '', tries: (note.tries || 0) + 1, triedAt: Date.now() });
-    let text;
+    let text, understandMs = null;
     try {
       // In French the multilingual model of the same size is used (the ".en" models only know English).
       const fr = ctx.state.settings.lang === 'fr';
       const model = fr ? ctx.state.settings.speechModel.replace(/\.en$/, '') : ctx.state.settings.speechModel;
-      const t0 = Date.now();
-      text = await oneAtATime(() => transcribe(note.bytes, model, fr ? 'french' : null));
-      try { if (localStorage.getItem('pwr-debug')) console.log(`[VOICE] Note ${note.id} understood in ${((Date.now() - t0) / 1000).toFixed(1)} s`); } catch (e) { /* storage blocked */ }
+      text = await oneAtATime(async () => {
+        const what = `understanding a voice note (${model.split('/').pop()})`;
+        const t0 = Date.now();
+        holdListening(true);
+        begin(what);
+        try { return await transcribe(note.bytes, model, fr ? 'french' : null); } finally {
+          holdListening(false);
+          end(what);
+          understandMs = Date.now() - t0; // shown on the note (Voice notes page)
+        }
+      });
     } catch (e) {
-      return updateNote(id, { status: 'error', error: e.message });
+      return updateNote(id, { status: 'error', error: e.message, understandMs });
     }
-    if (!text) return updateNote(id, { status: 'empty', transcript: '' });
+    if (!text) return updateNote(id, { status: 'empty', transcript: '', understandMs });
     const readTarget = parseReadCommand(text);
     if (readTarget) {
       // "Read my Monday": spoken only if the note is fresh, never out of the blue hours later.
@@ -292,10 +302,10 @@ export async function processNote(id) {
         if (readTarget === 'week') readWeekAloud();
         else readDayAloud(readTarget);
       }
-      return updateNote(id, { status: 'applied', transcript: text, plan: [], results: [] });
+      return updateNote(id, { status: 'applied', transcript: text, plan: [], results: [], understandMs });
     }
     // Understood, not applied: it waits for her OK ("confirm"), unless it only repeats an earlier note.
-    return updateNote(id, await planNote(note, text));
+    return updateNote(id, { ...(await planNote(note, text)), understandMs });
   } finally {
     working.delete(id);
   }

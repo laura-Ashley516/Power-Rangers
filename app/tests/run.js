@@ -8,7 +8,7 @@ import { checkDay, applyChange, findItem, suggestBalance, splitChanges, daySigna
 import { parse } from '../js/voice/parser.js';
 import { SENTENCES, NOW } from './sentences.js';
 import { CLIENT_SENTENCES } from './sentences-client.js';
-import { FakeTransport, DeviceLink, splitMessage } from '../js/device.js';
+import { FakeTransport, DeviceLink, splitMessage, deviceError, SD_PROBLEM } from '../js/device.js';
 import { wavInfo, encodeImaAdpcmWav, toPlayableWav, louderGain, louder } from '../js/voice/wav.js';
 import { readFileSync } from 'node:fs';
 import { setLang } from '../js/i18n.js';
@@ -809,6 +809,71 @@ console.log('\nv0.14.10: Voice notes page light, device notes louder from the sp
   check('device notes are stored louder for playing (unpacked ADPCM → 16-bit WAV)', play.unpacked && pk > 9000);
   const store = fs.readFileSync(new URL('../js/store.js', import.meta.url), 'utf8');
   check('the more accurate speech model comes back once after the automatic switch of 0.14.9', /speechModelAuto && !s\.settings\.modelBack1410/.test(store));
+}
+
+console.log('\nv0.14.11: the device says when its SD card is off; plain words for every refusal (Dec 2 2026)');
+{
+  const fs = await import('node:fs');
+  // A device whose SD card did not start answers HELLO with NO_SD.
+  const enc = new TextEncoder();
+  const tr = { connected: true, needsV1: true, async send(text) { if (text.startsWith('HELLO')) setTimeout(() => tr.onPacket(enc.encode('HELLO|1|PWR WROOM Reminder|0|0|180|NOTE_BATCH,NO_SD')), 1); } };
+  const l = new DeviceLink(tr);
+  const info = await l.hello();
+  check('HELLO with NO_SD: the planner knows the SD card is off, and note batches still work', info.storage === false && l.noteBatches === true);
+  const tr2 = { connected: true, needsV1: true, async send(text) { if (text.startsWith('HELLO')) setTimeout(() => tr2.onPacket(enc.encode('HELLO|1|PWR WROOM Reminder|4|1|180|NOTE_BATCH')), 1); } };
+  const info2 = await new DeviceLink(tr2).hello();
+  check('HELLO without NO_SD: the SD card works', info2.storage === true && info2.scheduleCount === 4);
+  check('"ERR|SCHEDULE|invalid" (Dec 2 device code) and "no_sd" are shown as the SD card problem, in plain words',
+    deviceError('ERR|SCHEDULE|invalid').message === SD_PROBLEM && deviceError('ERR|SCHEDULE|no_sd').message === SD_PROBLEM && !/ERR\|/.test(SD_PROBLEM));
+  check('a week cut on the way says to send it again', /send it again/.test(deviceError('ERR|SCHEDULE|12').message) && /send it again/.test(deviceError('ERR|SCHEDULE|extra_line').message));
+  check('an unknown refusal still shows its code', deviceError('ERR|XYZ|q').message === 'Device error: ERR|XYZ|q');
+  // A name with a line break or a very long name never makes the device refuse the week.
+  const sch = emptySchedule();
+  sch.Monday.Morning = [{ name: 'Laundry\nand towels', energy: 'green' }, { name: 'é'.repeat(300), energy: 'red' }];
+  const ls = scheduleToLines(sch);
+  check('activity lines have no line break and stay under the device’s 240 bytes', ls.every((x) => !/[\r\n]/.test(x) && enc.encode(x).length <= 240) && ls[0] === 'Monday|Morning|Laundry and towels|green');
+  const ui = fs.readFileSync(new URL('../js/ui-device.js', import.meta.url), 'utf8');
+  check('the background check does not keep sending the week to a device without its SD card', /if \(info\?\.storage === false\) return false;/.test(ui));
+  check('the French text exists for the SD card message', !!(await import('../js/i18n-fr.js')).FR?.[SD_PROBLEM] || fs.readFileSync(new URL('../js/i18n-fr.js', import.meta.url), 'utf8').includes(SD_PROBLEM));
+}
+
+console.log('\nv0.14.11: fewer restarts when a device note arrives, a record of restarts, the "added" message goes (Dec 2 2026)');
+{
+  const fs = await import('node:fs');
+  const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+  // A device note (16 kHz 16-bit WAV) is read directly, without the iPad's audio system.
+  const { decodeTo16k } = await import('../js/voice/transcribe.js');
+  const { pcmWav } = await import('../js/voice/wav.js');
+  const pcm = new Int16Array(16000).map((_, i) => Math.round(8000 * Math.sin(2 * Math.PI * 300 * i / 16000)));
+  const samples = await decodeTo16k(pcmWav(pcm, 16000));
+  check('a device note is read straight to 16 kHz samples (no AudioContext, no 48 kHz copy)', samples.length === 16000 && Math.abs(samples[100] - pcm[100] / 32768) < 1e-6);
+  const notes = src('voice/notes.js'), ui = src('ui-device.js'), ww = src('voice/wakeword.js'), inbox = src('voice/inbox.js');
+  check('"Hey Cal" waits while a device note is copied or understood, and comes back after',
+    /holdListening\(true\);[\s\S]*begin\('copying voice notes from the device'\);[\s\S]*finally \{[^}]*holdListening\(false\)/.test(ui)
+    && /holdListening\(true\);[\s\S]*finally \{\s*holdListening\(false\);/.test(notes) && /!paused && !holds && detector/.test(ww));
+  check('each device note keeps how long it took to copy and to understand, shown on the note',
+    /copyMs: Date\.now\(\) - t0/.test(ui) && /understandMs/.test(notes) && /timing\(n\)/.test(inbox));
+  check('"activities were added or moved" goes after a minute; "waiting for your OK" stays',
+    /NEW_BANNER_MS = 60 \* 1000/.test(inbox) && /Date\.now\(\) - newSeen\.at < NEW_BANNER_MS/.test(inbox) && /data-confirm-all/.test(inbox));
+  // The restart record: a visit that ended while on screen, without a normal close, is kept with what was going on.
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  const listeners = {};
+  globalThis.document = globalThis.document || {};
+  const doc = globalThis.document;
+  const oldVis = doc.visibilityState, oldAdd = doc.addEventListener, oldWin = globalThis.window;
+  doc.visibilityState = 'visible'; doc.addEventListener = () => {};
+  globalThis.window = { addEventListener: (k, f) => { listeners[k] = f; } };
+  store.set('pwr-life', JSON.stringify({ doing: 'understanding a voice note (whisper-base.en)', at: 1, clean: false, visible: true, v: '0.14.10' }));
+  const life = await import('../js/lifelog.js');
+  life.startLifeLog();
+  check('a restart while on screen is recorded with what the planner was doing', life.restarts()[0]?.doing === 'understanding a voice note (whisper-base.en)');
+  life.begin('copying voice notes from the device');
+  listeners.pagehide?.();
+  check('a normal close is not counted as a restart', JSON.parse(store.get('pwr-life')).clean === true);
+  life.end('copying voice notes from the device');
+  doc.visibilityState = oldVis; doc.addEventListener = oldAdd; globalThis.window = oldWin; delete globalThis.localStorage;
+  check('"Copy the results" includes the restarts', /Restarts on their own/.test(ui));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

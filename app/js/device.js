@@ -194,6 +194,29 @@ function fromBase64(text) {
 
 // ---------- Protocol ----------
 
+// Dec 2 2026: what each refusal from the device means, in plain words (was "Device error: ERR|SCHEDULE|invalid").
+// The planner never sends more than 35 activities or a line break, so on the device code of Dec 2 "invalid" almost
+// always meant that its SD card had not started. Newer device code says which one it is.
+export const SD_PROBLEM = 'The device’s SD card is not working, so it cannot save the week or voice notes. Push the card in fully. If that does not help, switch the device off and on again.';
+const DEVICE_ERRORS = {
+  'ERR|SCHEDULE|no_sd': SD_PROBLEM,
+  'ERR|SCHEDULE|invalid': SD_PROBLEM,
+  'ERR|SCHEDULE|storage': SD_PROBLEM,
+  'ERR|SCHEDULE|write': SD_PROBLEM,
+  'ERR|SCHEDULE|commit': SD_PROBLEM,
+  'ERR|SCHEDULE|backup': SD_PROBLEM,
+  'ERR|NOTES|storage': SD_PROBLEM,
+  'ERR|SCHEDULE|too_many': 'The device holds 35 activities at most.',
+  'ERR|SCHEDULE|bad_line': 'One activity name is too long for the device. Make it shorter.',
+};
+export function deviceError(line) {
+  const known = DEVICE_ERRORS[line] || (/^ERR\|SCHEDULE\|(\d+|extra_line|format)$/.test(line)
+    ? 'Part of the week was lost on the way to the device. Press Sync now to send it again.' : null);
+  const e = new Error(known || 'Device error: ' + line);
+  e.code = line;
+  return e;
+}
+
 export class DeviceLink {
   constructor(transport) {
     this.t = transport;
@@ -240,7 +263,7 @@ export class DeviceLink {
   async until(prefixes, timeout = this.t.lineTimeout || 3000) {
     for (;;) {
       const line = await this.read(timeout);
-      if (line.startsWith('ERR|')) throw new Error('Device error: ' + line);
+      if (line.startsWith('ERR|')) throw deviceError(line);
       if (prefixes.some((p) => line.startsWith(p))) return line;
     }
   }
@@ -259,8 +282,10 @@ export class DeviceLink {
       const [, v, name, count, notes, payload, features] = (await this.until(['HELLO|'], this.t.helloTimeout || 2000)).split('|');
       this.version = Number(v) || 1;
       this.payload = Number(payload) || null;
-      this.noteBatches = features?.split(',').includes('NOTE_BATCH') ?? false;
-      return { version: this.version, name, scheduleCount: Number(count) || 0, notesCount: Number(notes) || 0, payload: this.payload };
+      const featureList = features ? features.split(',') : [];
+      this.noteBatches = featureList.includes('NOTE_BATCH');
+      // storage: false = the device says its SD card is not working (NO_SD, device code of Dec 2 2026).
+      return { version: this.version, name, scheduleCount: Number(count) || 0, notesCount: Number(notes) || 0, payload: this.payload, storage: !featureList.includes('NO_SD') };
     } catch (e) {
       if (this.t.needsV1) {
         // Say which case it is (Dec 2 2026), from what the relay knows about the device:

@@ -474,7 +474,13 @@ export function deviceSignature(state) {
 
 // ---------- Device backup lines (docs/protocol.md) ----------
 
-const clean = (s) => String(s).replace(/\|/g, '/').trim();
+// Dec 2 2026: also no line breaks or tabs, and at most 180 bytes, so the device never refuses a line.
+const clean = (s) => {
+  let out = String(s).replace(/\|/g, '/').replace(/[\r\n\t]+/g, ' ').trim();
+  const enc = new TextEncoder();
+  while (enc.encode(out).length > 180) out = Array.from(out).slice(0, -1).join('');
+  return out;
+};
 
 // times: add the clock time as a 5th field ("…|green|10:30"). Only for firmware that says it understands it
 // (protocol v2, HELLO|2); older firmware would read the time as the energy.

@@ -9,7 +9,7 @@
 // soft voice on it stayed under 0.004, so the note was thrown away as "silent". The device mic's own hiss is far lower.
 const SILENCE_WINDOW_RMS = 0.002;
 
-import { louderGain } from './wav.js';
+import { louderGain, wavInfo } from './wav.js';
 
 let worker = null;
 let nextId = 1;
@@ -81,6 +81,16 @@ export function preload(model) {
 
 // Decode any recording (iPad .m4a/.mp4, Chrome .webm, device .wav) to 16 kHz mono samples.
 export async function decodeTo16k(arrayBuffer) {
+  // Dec 2 2026: a device note is already a 16 kHz 16-bit mono WAV: read its samples directly. The iPad's audio
+  // system turned it into 48 kHz first (three times the memory) and opened a second sound channel next to the
+  // "Hey Cal" microphone.
+  const info = wavInfo(arrayBuffer);
+  if (info && info.format === 1 && info.channels === 1 && info.blockAlign === 2 && info.sampleRate === 16000) {
+    const pcm = new Int16Array(arrayBuffer.slice(info.data.offset, info.data.offset + (info.data.size & ~1)));
+    const out = new Float32Array(pcm.length);
+    for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+    return out;
+  }
   const AC = window.AudioContext || window.webkitAudioContext;
   const ac = new AC();
   const decoded = await new Promise((resolve, reject) => {

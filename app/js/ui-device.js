@@ -5,13 +5,15 @@
 
 import { MAX_DEVICE_ACTIVITIES, APP_VERSION } from './config.js';
 import { ctx, commit } from './context.js';
-import { BleTransport, FakeTransport, DeviceLink } from './device.js';
+import { BleTransport, FakeTransport, DeviceLink, SD_PROBLEM } from './device.js';
 import { MqttTransport, newPairingCode, normalizeCode, topicId } from './device-wifi.js';
 import { scheduleToLines, linesToSchedule, isScheduleEmpty, quietLines, deviceSignature, packState, unpackState, keepSafetyCopy, isDemo, backupSig } from './store.js';
 import { t, fmtTime, fmtDate } from './i18n.js';
 import { $, esc, toast } from './ui-kit.js';
 import { scheduleFor } from './ui-week.js';
 import { saveNote, hasDeviceNote, waitingToProcess } from './voice/notes.js';
+import { holdListening } from './voice/wakeword.js';
+import { begin, end, restarts } from './lifelog.js';
 import { toPlayableWav, wavInfo, encodeImaAdpcmWav, decodeImaAdpcm } from './voice/wav.js';
 import { processAll, renderVoiceView, updateCount, refreshWaiting, showCopying } from './voice/inbox.js';
 
@@ -60,8 +62,9 @@ async function withDevice(operation, onBusy = () => undefined, { onWait = null }
   }
 }
 
-const useDemo = () => !!ctx.state.settings.demoDevice;
-const useWifi = () => !useDemo() && ctx.state.settings.connection === 'wifi';
+// ?.: the page can be hidden while the planner is still starting (no state yet).
+const useDemo = () => !!ctx.state?.settings?.demoDevice;
+const useWifi = () => !useDemo() && ctx.state?.settings?.connection === 'wifi';
 
 function makeTransport() {
   if (useDemo()) return new FakeTransport();
@@ -369,7 +372,8 @@ async function checkSteps(wifi) {
     }
     const took = Date.now() - t0;
     const about = t('Answered in {s} s: {name}, {n} activities, {m} voice notes waiting.', { s: secs(took), name: info.name || '?', n: info.scheduleCount, m: info.notesCount });
-    checkLine(took < 4000 ? 'ok' : 'warn', t('4. Device answers'), took < 4000 ? about : about + ' ' + t('Slow: the device code gets slower after each recording. Flash the fixed device code.'));
+    if (info.storage === false) checkLine('fail', t('4. Device answers'), about + ' ' + t(SD_PROBLEM));
+    else checkLine(took < 4000 ? 'ok' : 'warn', t('4. Device answers'), took < 4000 ? about : about + ' ' + t('Slow: the device code gets slower after each recording. Flash the fixed device code.'));
     // 5. Clock
     try { await l.setTime(); checkLine('ok', t('5. Device clock'), t('Set to this iPad’s time.')); } catch (err) {
       checkLine('fail', t('5. Device clock'), t(err.message));
@@ -447,7 +451,10 @@ async function testWifi() {
 }
 
 async function copyCheck() {
-  const text = [`Planner ${APP_VERSION} · ${new Date().toLocaleString()}`, ...checkLog].join('\n');
+  // Dec 2 2026: the last times the iPad closed the planner while it was on screen, and what it was doing.
+  const stops = restarts().map((r) => `  ${new Date(r.at).toLocaleString()} (${r.v}): ${r.doing}`);
+  const text = [`Planner ${APP_VERSION} · ${new Date().toLocaleString()}`, ...checkLog,
+    stops.length ? `Restarts on their own (newest first):\n${stops.join('\n')}` : 'Restarts on their own: none recorded'].join('\n');
   try { await navigator.clipboard.writeText(text); toast(t('Results copied. Paste them in a message.')); } catch (e) {
     const area = document.createElement('textarea'); area.value = text; area.readOnly = true; area.className = 'check-copy';
     $('wifiCopy').after(area); area.select();
@@ -513,6 +520,7 @@ async function weekFirst(l) {
 async function sendWeekIfChanged(l, info) {
   if (!weekChanged()) return false;
   if (Date.now() - lastWeekTry < 15000 && lastWeekTry) return false; // a refused send is tried again 15 s later (was 1 min)
+  if (info?.storage === false) return false; // the SD card is off: the device tries it again by itself, and says when it works
   lastWeekTry = Date.now();
   if (isScheduleEmpty(scheduleFor(0)) && (info?.scheduleCount || 0) > 0) return false;
   const lines = scheduleToLines(scheduleFor(0), { times: (l.version || 0) >= 2 }).slice(0, MAX_DEVICE_ACTIVITIES);
@@ -584,7 +592,9 @@ export function renderBackupLine() { document.dispatchEvent(new CustomEvent('pwr
 // A note already on this iPad (the device did not hear "delete it" last time) is not saved twice.
 async function collectNotes(l, onProgress) {
   l.beforeBatch = () => weekFirst(l); // a week change made meanwhile does not wait for the notes
-  try { return await collectNotes_(l, onProgress); } finally { l.beforeBatch = null; }
+  holdListening(true);
+  begin('copying voice notes from the device');
+  try { return await collectNotes_(l, onProgress); } finally { l.beforeBatch = null; holdListening(false); end('copying voice notes from the device'); }
 }
 async function collectNotes_(l, onProgress) {
   debugLog('[SYNC] Requesting note list');
@@ -617,7 +627,7 @@ async function collectNotes_(l, onProgress) {
         }
       }
       const audio = toPlayableWav(bytes.buffer);
-      await saveNote({ source: 'device', bytes: audio.buffer, mime: audio.mime, recordedAt: n.time ? n.time * 1000 : Date.now(), deviceKey });
+      await saveNote({ source: 'device', bytes: audio.buffer, mime: audio.mime, recordedAt: n.time ? n.time * 1000 : Date.now(), deviceKey, copyMs: Date.now() - t0 });
       collected++;
       updateCount();
       understandNotes(); // start understanding this note now, while the next one is still being copied (Nov 30 2026)
@@ -652,6 +662,7 @@ export function startNotePickup() {
           if (!l || l.version < 1) return;
           const info = await l.hello();
           missedChecks = 0; // the device answered
+          if (info.storage === false && $('deviceStatus')) setConnected(true, t(SD_PROBLEM));
           // A new week (Sunday morning) or a change made while the device was off reaches it here too.
           l.info = info;
           await weekFirst(l); // the week before the notes
