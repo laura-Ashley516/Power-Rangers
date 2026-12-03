@@ -956,5 +956,18 @@ console.log('\n0.16.1: code review fixes (Dec 3 2026)');
   check('blocked session storage never stops the planner from starting', !/^\s*sessionStorage\.(clear|setItem|getItem)/m.test(src('main.js').replace(/try \{[^}]*\}/g, '')));
 }
 
+console.log('\n0.16.2: six fixes from the harsh review (Dec 3 2026)');
+{
+  const fs = await import('node:fs');
+  const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  check('phone list: the day header fits on one line (no width:100% on its title)', /\.ld-head \.day-title \{ width: auto; flex: 1 1 auto;/.test(css));
+  check('One day: before the morning starts, Morning says "Coming up", never "Now"', /const now = isToday && i === pi && pi >= 0 && pi <= 2;/.test(src('ui-daily.js')) && /t\('Coming up'\)/.test(src('ui-daily.js')));
+  check('phone tab bar: the label keeps its weight, a pill shows the chosen tab', /\.navbtn\.active, \.navbtn\.active:hover:not\(:disabled\) \{ font-weight: inherit;/.test(css) && /\.navbtn\.active \.i \{ background: var\(--accent-soft\); \}/.test(css));
+  check('phone forms: Save and Cancel stay in view', /#modalForm \.modal-actions \{ position: sticky; bottom: -24px;/.test(css));
+  check('Help describes the phone list and tapping first', /On a phone, the week is a list/.test(src('guide.js')) && /tap one of “My activities”, then tap where it goes/.test(src('guide.js')));
+  check('phone small text has a 13 px floor; "Free" in full grey', /font-size: max\(13px, var\(--fs-s\)\); color: var\(--muted\); \}/.test(css));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

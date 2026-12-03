@@ -15,8 +15,8 @@ const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></sv
 
 // v0.14 (Dec 2 2026): grouped in three short parts, read like a page, not a wall of identical cards (calm-ux).
 export const guideSteps = () => [
-  { group: 'basics', icon: 'i-cal', title: t('Your week.'), text: t('Each day has Morning, Afternoon and Evening. “Whole week | One day” at the top changes the view. On a phone, each day is one row, with its morning, afternoon and evening side by side.') },
-  { group: 'basics', icon: 'i-plus', title: t('Add an activity.'), text: t('Press “New activity”. Or drag one of “My activities” into a day (with a finger: press for a moment, then move), or tap it, then tap where it goes.') },
+  { group: 'basics', icon: 'i-cal', title: t('Your week.'), text: t('Each day has Morning, Afternoon and Evening. “Whole week | One day” at the top changes the view. On a phone, the week is a list: each day with its morning, afternoon and evening.') },
+  { group: 'basics', icon: 'i-plus', title: t('Add an activity.'), text: t('Press “New activity”. Or tap one of “My activities”, then tap where it goes. You can also drag it.') },
   { group: 'basics', icon: 'i-pen', title: t('Change, move or remove.'), text: t('Tap an activity: choose a new day or time, split it into smaller parts, or remove it. To have it every week, tick “Every week”.') },
   { group: 'basics', icon: 'i-undo', title: t('Undo.'), text: t('“Undo”, at the top, puts back your last change. You cannot break anything.') },
   { group: 'energy', icon: 'i-bolt', title: t('Energy.'), text: t('Circle = easy, triangle = moderate, star = high, pause = rest. The bar under a day fills up as the day gets busier. Your energy level (Settings) is how much fits in one day.'), shapes: true },

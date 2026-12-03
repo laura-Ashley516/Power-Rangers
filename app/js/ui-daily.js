@@ -96,9 +96,11 @@ export function renderDaily() {
   if (isToday && pi > 2) html += `<p class="day-over">${t('This day is done. Tap tomorrow in the strip above.')}</p>`;
   html += PERIODS.map((period, i) => {
     const list = sortByTime(ctx.state.schedule[day][period] || []);
-    const now = isToday && i === Math.max(0, pi) && pi <= 2;
+    // Dec 3 2026: before the morning starts, Morning says "Coming up", not "Now" (the top bar says "Early morning").
+    const now = isToday && i === pi && pi >= 0 && pi <= 2;
+    const soon = isToday && pi < 0 && i === 0;
     const open = isOpen(period);
-    const chip = `<button type="button" class="period-chip p-${period.toLowerCase()}${now ? ' now' : ''}" data-day-group="${period}" aria-expanded="${open}">${PERIOD_ICON[period]} ${esc(tPeriod(period))} <span class="period-hours">${esc(periodHours(period))}</span>${!open && !list.length ? ` <span class="period-hours">· ${esc(t('free'))}</span>` : ''}${now ? ` <b class="now-tag">${t('Now')}</b>` : ''} <span class="chev" aria-hidden="true">${open ? '▾' : '▸'}</span></button>`;
+    const chip = `<button type="button" class="period-chip p-${period.toLowerCase()}${now ? ' now' : ''}" data-day-group="${period}" aria-expanded="${open}">${PERIOD_ICON[period]} ${esc(tPeriod(period))} <span class="period-hours">${esc(periodHours(period))}</span>${!open && !list.length ? ` <span class="period-hours">· ${esc(t('free'))}</span>` : ''}${now ? ` <b class="now-tag">${t('Now')}</b>` : soon ? ` <b class="now-tag soon">${t('Coming up')}</b>` : ''} <span class="chev" aria-hidden="true">${open ? '▾' : '▸'}</span></button>`;
     const body = list.length ? list.map((a, idx) => card(a, day, period, idx)).join('') : `<div class="slot-hint">${t('Free. Tap to add an activity.')}</div>`;
     return `<section class="day-group${now ? ' now' : ''}" aria-label="${esc(tPeriod(period))}">${chip}${open ? `<div class="slot day-slot" data-day="${day}" data-period="${period}">${body}</div>` : ''}</section>`;
   }).join('');

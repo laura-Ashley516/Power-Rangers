@@ -1261,5 +1261,8 @@ export const FR = {
   "It opens like an app and keeps your week.": "Il s’ouvre comme une app et garde votre semaine.",
   "Say “{word}” to start a voice note, while the planner is open. Nothing is sent online.": "Dites « {word} » pour commencer une note vocale, quand le planificateur est ouvert. Rien n’est envoyé en ligne.",
   "Something not working, or an idea? It takes one minute. Your planner is never sent.": "Un problème ou une idée ? Ça prend une minute. Votre planificateur n’est jamais envoyé.",
+  "Coming up": "À venir",
+  "Each day has Morning, Afternoon and Evening. “Whole week | One day” at the top changes the view. On a phone, the week is a list: each day with its morning, afternoon and evening.": "Chaque jour a un matin, un après-midi et un soir. « Toute la semaine | Une journée », en haut, change la vue. Sur un téléphone, la semaine est une liste : chaque jour avec son matin, son après-midi et son soir.",
+  "Press “New activity”. Or tap one of “My activities”, then tap where it goes. You can also drag it.": "Touchez « Nouvelle activité ». Ou touchez une de « Mes activités », puis touchez où elle va. Vous pouvez aussi la glisser.",
   // v0.14-end
 };
