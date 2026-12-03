@@ -22,7 +22,7 @@ import { REMINDER_LEAD_MIN } from './config.js';
 import { $, esc, dayName, dateKey } from './ui-kit.js';
 import { scheduleFor } from './ui-week.js';
 import { iconFor } from './icons.js';
-import { t, tPeriod, clock } from './i18n.js';
+import { t, tPeriod, clock, nameText } from './i18n.js';
 
 export const SHOW_FOR_MIN = 30; // a reminder goes away by itself after this long
 
@@ -67,7 +67,7 @@ function show(r, { ring = true, at = Date.now() } = {}) {
   if (!el) return;
   shown = { r, at };
   const when = r.time ? clock(r.time) : `${tPeriod(r.period).toLowerCase()} (${clock(hhmm(r.start))})`;
-  el.innerHTML = `<div class="reminder"><span class="reminder-bell">${BELL}</span><div class="reminder-text"><strong>${esc(t('Coming up: {when}', { when }))}</strong><div class="reminder-items">${r.items.map((a) => `<span class="rem-item"><span class="rem-icon e-${esc(a.energy)}">${iconFor(a)}</span> ${esc(a.name)}</span>`).join('')}</div></div><button type="button" class="primary" id="reminderOk">${t('OK')}</button></div>`;
+  el.innerHTML = `<div class="reminder"><span class="reminder-bell">${BELL}</span><div class="reminder-text"><strong>${esc(t('Coming up: {when}', { when }))}</strong><div class="reminder-items">${r.items.map((a) => `<span class="rem-item"><span class="rem-icon e-${esc(a.energy)}">${iconFor(a)}</span> ${esc(nameText(a.name))}</span>`).join('')}</div></div><button type="button" class="primary" id="reminderOk">${t('OK')}</button></div>`;
   $('reminderOk').onclick = () => { hide(); checkReminders(); };
   if (ring && !r.quiet && ctx.state.settings.reminderSound !== false) chime();
 }

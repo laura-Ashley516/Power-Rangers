@@ -8,19 +8,19 @@
 
 import { DAYS, PERIODS } from './config.js';
 import { ctx } from './context.js';
-import { $, esc, shape, energyLabel, orderedDays } from './ui-kit.js';
+import { $, esc, shape, energyLabel, orderedDays, toast } from './ui-kit.js';
 import { guideSteps } from './guide.js';
 import { weekStart, formatShortDate, dateForDay, formatLongDate, dayWord } from './ui-week.js';
 import { checkDay, sortByTime } from './rules.js';
 import { iconFor } from './icons.js';
-import { t, tDay, tPeriod, periodHours, fmtDate, clock } from './i18n.js';
+import { t, tDay, tPeriod, periodHours, fmtDate, clock, nameText } from './i18n.js';
 
 const printedOn = () => fmtDate(new Date(), { month: 'short', day: 'numeric', year: 'numeric' });
 
 // Printing one day: with the activity's picture too (the One day view on paper).
 function activity(a, big = false) {
   const steps = a.steps?.length && ctx.state.settings.showSteps !== false ? `<br><small>☐ ${a.steps.map(esc).join(' ☐ ')}</small>` : '';
-  return `<div class="p-act ${a.energy}">${big ? `<span class="p-icon">${iconFor(a)}</span> ` : ''}<span class="p-shape">${shape(a.energy)}</span> ${a.time ? `<b>${esc(clock(a.time))}</b> ` : ''}${esc(a.name)}${a.fixed ? ` <span class="p-lock">(${t('every week')})</span>` : ''}${steps}</div>`;
+  return `<div class="p-act ${a.energy}">${big ? `<span class="p-icon">${iconFor(a)}</span> ` : ''}<span class="p-shape">${shape(a.energy)}</span> ${a.time ? `<b>${esc(clock(a.time))}</b> ` : ''}${esc(nameText(a.name))}${a.fixed ? ` <span class="p-lock">(${t('every week')})</span>` : ''}${steps}</div>`;
 }
 
 function legend() {
@@ -42,7 +42,7 @@ function weekTable() {
     return `<th>${tDay(d)}<br><small>${formatShortDate(date)}</small><div class="p-bar ${cls}" title="${esc(dayWord(c))}"><i style="width:${Math.round(ratio * 100)}%"></i></div></th>`;
   }).join('');
   const rows = PERIODS.map((p) => `<tr><th class="p-period">${tPeriod(p)}<small class="p-hours">${periodHours(p)}</small></th>${DAYS.map((d) => `<td>${sortByTime(ctx.state.schedule[d][p] || []).map(activity).join('')}</td>`).join('')}</tr>`).join('');
-  const later = (ctx.state.leftovers || []).length ? `<p style="margin-top:6px"><b>${t('Later this week:')}</b> ${ctx.state.leftovers.map((a) => `${shape(a.energy)} ${esc(a.name)}`).join(' · ')}</p>` : '';
+  const later = (ctx.state.leftovers || []).length ? `<p style="margin-top:6px"><b>${t('Later this week:')}</b> ${ctx.state.leftovers.map((a) => `${shape(a.energy)} ${esc(nameText(a.name))}`).join(' · ')}</p>` : '';
   return `<section class="print-week"><h1>${t('My week')} · ${formatShortDate(monday)} – ${formatShortDate(sunday)}</h1><table class="p-table"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table>${later}${legend()}</section>`;
 }
 
@@ -70,7 +70,7 @@ function appointmentCard() {
   const { a, d, p } = found;
   const qs = (a.questions || []).map((q) => `<li>${esc(q)}<div class="p-answer"></div></li>`).join('');
   const bring = (a.steps || []).map((s) => `<li>☐ ${esc(s)}</li>`).join('');
-  return `<section class="print-card"><h1>${esc(a.name)}</h1><p class="p-when">${esc(formatLongDate(dateForDay(d)))} · ${tPeriod(p)}${a.time ? ` · ${esc(clock(a.time))}` : ''}</p>${qs ? `<h2>${t('Questions to ask')}</h2><ol>${qs}</ol>` : ''}${bring ? `<h2>${t('Bring')}</h2><ul>${bring}</ul>` : ''}<h2>${t('What was said')}</h2><div class="p-answer tall"></div></section>`;
+  return `<section class="print-card"><h1>${esc(nameText(a.name))}</h1><p class="p-when">${esc(formatLongDate(dateForDay(d)))} · ${tPeriod(p)}${a.time ? ` · ${esc(clock(a.time))}` : ''}</p>${qs ? `<h2>${t('Questions to ask')}</h2><ol>${qs}</ol>` : ''}${bring ? `<h2>${t('Bring')}</h2><ul>${bring}</ul>` : ''}<h2>${t('What was said')}</h2><div class="p-answer tall"></div></section>`;
 }
 
 export function renderPrintArea() {
@@ -78,11 +78,23 @@ export function renderPrintArea() {
   if (el) el.innerHTML = weekTable() + dayTable() + guidePage() + appointmentCard();
 }
 
+// Dec 3 2026 (phones): the print window opens inside the tap itself. Before, it opened 50 ms later, and iPhone
+// Safari blocks a print that does not come straight from a tap ("blocked from automatically printing"). A Home Screen
+// app on some iPhones cannot print at all: when no print window shows, a message says how to print from Safari.
+let printOpened = false;
+window.addEventListener('beforeprint', () => { printOpened = true; });
 function print(mode) {
   renderPrintArea();
   document.body.classList.remove('printing-day', 'printing-week', 'printing-guide', 'printing-card');
   document.body.classList.add('printing-' + mode);
-  setTimeout(() => window.print(), 50);
+  printOpened = false;
+  try { window.print(); } catch (e) { /* shown below */ }
+  setTimeout(() => {
+    if (printOpened || typeof window.print !== 'function') return;
+    // Only in a Home Screen app (no Safari toolbar there); in Safari the print sheet may open without telling the page.
+    const homeScreen = navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+    if (homeScreen) toast(t('Printing does not open from the Home Screen app on some phones. Open the planner in Safari, then Share → Print.'), 9000);
+  }, 1500);
 }
 
 export const printWeek = () => print('week');

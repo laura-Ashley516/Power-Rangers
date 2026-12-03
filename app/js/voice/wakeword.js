@@ -223,7 +223,7 @@ function renderIndicator(text) {
     status.classList.toggle('warn', !!lastError || blocked);
   }
   if (title) title.textContent = t('Listen for “{word}”', w);
-  if (about) about.textContent = `${t('Say “{word}” and a voice note starts.', w)} ${t('Works only while the planner is open and on screen. Understood on this iPad, nothing is sent online.')}${plain ? ' ' + t('“Hey Cal” is still being trained; until then the word is “{word}”.', w) : ''}`;
+  if (about) about.textContent = `${t('Say “{word}” to start a voice note, while the planner is open. Nothing is sent online.', w)}${plain ? ' ' + t('“Hey Cal” is still being trained; until then the word is “{word}”.', w) : ''}`;
 }
 
 export async function setWakeWord(on) {

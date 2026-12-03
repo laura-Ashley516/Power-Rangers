@@ -33,10 +33,10 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
   const a = {
     size: s.size || 'standard', theme: s.theme || 'sage', planStyle: s.planStyle || 'both',
     limit: currentLimit(), steps: s.showSteps !== false,
-    example: false, // Dec 3 2026: a new visitor can start with an example week, to try it out
+    example: firstRun, // Dec 3 2026: a new visitor starts with an example week (ticked), to try it out; untick for an empty one
   };
 
-  const steps = [
+  const allSteps = [
     { key: 'lang', q: () => t('Which language?'), sub: () => (s.lang === 'fr' ? 'Which language?' : 'Quelle langue ?'),
       opts: () => [['en', 'English'], ['fr', 'Français']], value: () => ctx.state.settings.lang || 'en',
       set: (v) => setLanguage?.(v) },
@@ -50,6 +50,10 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
     { key: 'steps', q: () => t('Do you want “Steps to remember”?'), sub: () => t('A short list under an activity, for example “Health card, list of questions”. You see it in One day and on paper.'),
       opts: () => [[false, t('No, keep it simple'), { note: t('You can turn it on later in Settings.') }], [true, t('Yes, show steps'), { note: t('Up to 5 short steps for an activity.') }]] },
   ];
+  // Dec 3 2026: the first visit asks only what matters on day one (text size, a good day); the language is on the
+  // welcome. Colours, how she plans and steps keep calm defaults and are in Settings → Make it mine. Before, a new
+  // person went through about 14 screens before seeing the planner.
+  const steps = firstRun ? allSteps.filter((st) => ['lang', 'size', 'energy'].includes(st.key)) : allSteps;
 
   let i = -1; // -1: welcome, steps.length: summary
 
@@ -85,8 +89,8 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
         return `<h3 class="setup-q" id="setupQ">${t('Welcome to My Week, My Way')}</h3>
           <p class="setup-sub">${t('A calm planner that helps you spread your energy over the week.')}</p>
           ${langButtons()}
-          <p class="setup-sub">${t('Let’s make it yours: {n} short questions, then a short tour. Skip anything you like.', { n: steps.length - 1 })}</p>
-          ${isScheduleEmpty(ctx.state.schedule) ? `<button type="button" class="setup-opt example-opt${a.example ? ' on' : ''}" aria-pressed="${a.example}" data-example><strong>${t('Fill my week with an example')}</strong><small>${t('To try the planner out. Empty it any time: Settings → Start again.')}</small></button>` : ''}
+          <p class="setup-sub">${t('{n} quick questions, then a short tour. Skip anything.', { n: steps.length - 1 })}</p>
+          ${isScheduleEmpty(ctx.state.schedule) ? `<button type="button" class="setup-opt example-opt${a.example ? ' on' : ''}" aria-pressed="${a.example}" data-example><strong>${t('Show an example week')}</strong><small>${t('To try it out. Clear it any time: Settings → Start again.')}</small></button>` : ''}
           <div class="setup-nav"><button type="button" class="primary" data-go="first">${t('Start')}</button><button type="button" data-go="skipall">${t('Skip, set up later')}</button></div>`;
       }
       return `<p class="setup-kicker">${t('Make it mine')}</p><h3 class="setup-q" id="setupQ">${t('Let’s set up your planner')}</h3>
@@ -110,7 +114,7 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
     }
     const st = steps[i];
     let opts = '';
-    if (st.key === 'energy') opts = `<div class="lvl">${explainHtml()}${choicesHtml(a.limit)}</div>`;
+    if (st.key === 'energy') opts = `<div class="lvl">${firstRun ? `<p class="setup-sub">${t('Pick the day that feels right. You can change it later.')}</p>` : explainHtml()}${choicesHtml(a.limit)}</div>`;
     else opts = st.opts().map((o) => choice(st, o)).join('');
     const skip = firstRun ? 1 : 0; // first use: the language was asked on the welcome screen
     return `<div class="setup-progress" aria-hidden="true">${steps.slice(skip).map((_, k) => `<i class="${k + skip <= i ? 'on' : ''}"></i>`).join('')}</div>
@@ -155,7 +159,7 @@ export function openSetup({ setLanguage, firstRun = false, onDone } = {}) {
     if (b.dataset.example !== undefined) { a.example = !a.example; draw(false); box.querySelector('[data-example]')?.focus(); return; }
     if (b.dataset.go === 'done') return finish();
     if (b.dataset.go === 'first') { i = 1; return draw(); } // the language was chosen on the welcome screen
-    if (b.dataset.go === 'next') { i = Math.min(steps.length, i + 1); return draw(); }
+    if (b.dataset.go === 'next') { i = Math.min(steps.length, i + 1); if (firstRun && i >= steps.length) return finish(); return draw(); } // first visit: straight to the tour, no summary
     if (b.dataset.go === 'back') { i = Math.max(-1, i - 1); if (firstRun && i === 0) i = -1; return draw(); } // first use: language is on the welcome screen
     if (b.dataset.lang) { setLanguage?.(b.dataset.lang); retitle(); draw(false); box.querySelector(`[data-lang="${b.dataset.lang}"]`)?.focus(); return; }
     if (b.dataset.limit) { a.limit = Number(b.dataset.limit); draw(false); box.querySelector(`[data-limit="${b.dataset.limit}"]`)?.focus(); return; }

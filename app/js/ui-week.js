@@ -13,7 +13,7 @@ import { uid } from './store.js';
 import { $, esc, shape, energyLabel, toast, showModal, showPanelModal, closeModal, orderedDays, dateKey, currentPeriodIndex, energyPicker, WEEKLY, CARD_ICON, QUIET_ICON } from './ui-kit.js';
 import { isAppointment, isQuiet } from './store.js';
 import { printWeek } from './print.js';
-import { t, tDay, tPeriod, tPeriodHours, periodHours, where, fmtDate, clock, dayInText } from './i18n.js';
+import { t, tDay, tPeriod, tPeriodHours, periodHours, where, fmtDate, clock, dayInText, nameText } from './i18n.js';
 
 export function slotId(day, period) { return `slot-${day}-${period}`; }
 
@@ -82,7 +82,7 @@ export function openDayEnergy(day) {
 // readers, nothing visible is added to the page.
 export function readDayAloud(day) {
   toast(t('Reading {day}', { day: tDay(day) }));
-  const list = PERIODS.flatMap((p) => (ctx.state.schedule[day]?.[p] || []).map((a) => `${a.name}, ${tPeriod(p)}`));
+  const list = PERIODS.flatMap((p) => (ctx.state.schedule[day]?.[p] || []).map((a) => `${nameText(a.name)}, ${tPeriod(p)}`));
   const check = checkDay(ctx.state.schedule, day);
   const text = list.length
     ? `${tDay(day)}. ${list.join('. ')}. ${dayWord(check)}.`
@@ -108,7 +108,7 @@ export function parseReadCommand(text) {
 export function readWeekAloud() {
   speechSynthesis.cancel();
   days().forEach((day) => {
-    const list = PERIODS.flatMap((p) => (ctx.state.schedule[day]?.[p] || []).map((a) => `${a.name}, ${tPeriod(p)}`));
+    const list = PERIODS.flatMap((p) => (ctx.state.schedule[day]?.[p] || []).map((a) => `${nameText(a.name)}, ${tPeriod(p)}`));
     const text = list.length ? `${tDay(day)}. ${list.join('. ')}.` : `${tDay(day)}. ${t('Free day.')}`;
     speechSynthesis.speak(new SpeechSynthesisUtterance(text));
   });
@@ -125,14 +125,14 @@ export function renderCard(a, day, period, index, kind = 'scheduled') {
   const usual = lock && a.seriesId ? ctx.state.series?.[a.seriesId] : null;
   const movedThisWeek = kind === 'scheduled' && usual && (usual.day !== day || usual.period !== period);
   const time = a.time && kind !== 'library' ? clock(a.time) : '';
-  const label = [time, a.name, energyLabel(energy), lock ? t('every week') : '', movedThisWeek ? t('moved this week (usually {where})', { where: where(usual.day, usual.period) }) : '', a.voiceNew ? t('added from a voice note') : ''].filter(Boolean).join(', ');
+  const label = [time, nameText(a.name), energyLabel(energy), lock ? t('every week') : '', movedThisWeek ? t('moved this week (usually {where})', { where: where(usual.day, usual.period) }) : '', a.voiceNew ? t('added from a voice note') : ''].filter(Boolean).join(', ');
   const meta = [a.duration ? `<span class="dur">${a.duration} min</span>` : '', a.steps?.length && kind !== 'library' && ctx.state.settings.showSteps !== false ? `<span class="dur"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${t('{n} steps', { n: a.steps.length })}</span>` : ''].filter(Boolean).join(' ');
   const controls = kind === 'leftover' ? `<div class="activity-controls"><button class="small" data-action="drop-leftover" title="${esc(t('Remove'))}" aria-label="${esc(t('Remove {name} from later', { name: a.name }))}">×</button></div>` : '';
   const pos = kind === 'scheduled' ? `data-day="${day}" data-period="${period}" data-index="${index}"` : '';
   const icons = (lock ? ` <span class="fixed-lock" title="${esc(t('Every week'))}">${WEEKLY}</span>` : '')
     + (kind !== 'library' && isAppointment(a, ctx.state.library) && (a.questions?.length || a.afterNote) ? ` <span class="fixed-lock" title="${esc(t('Appointment card ready'))}">${CARD_ICON}</span>` : '')
     + (kind !== 'library' && isQuiet(a, ctx.state.library) ? ` <span class="fixed-lock" title="${esc(t('Quiet: no reminder sound'))}">${QUIET_ICON}</span>` : '');
-  return `<div class="activity-card ${energy}${lock ? ' fixed' : ''}${a.voiceNew ? ' voice-new' : ''}${ctx.placing?.id === a.id ? ' selected' : ''}" tabindex="0" role="button" aria-label="${esc(label)}" draggable="${draggable}" data-card-type="${kind}" data-id="${esc(a.id)}" ${pos}><div class="activity-text"><div class="activity-name"><span class="activity-shape" aria-hidden="true">${shape(energy)}</span> ${time ? `<b class="card-time">${esc(time)}</b> ` : ''}${esc(a.name)}${icons} ${isNew}</div>${meta ? `<div class="activity-meta">${meta}</div>` : ''}${movedThisWeek ? `<div class="moved-note">${t('This week only')}</div>` : ''}</div>${controls}</div>`;
+  return `<div class="activity-card ${energy}${lock ? ' fixed' : ''}${a.voiceNew ? ' voice-new' : ''}${ctx.placing?.id === a.id ? ' selected' : ''}" tabindex="0" role="button" aria-label="${esc(label)}" draggable="${draggable}" data-card-type="${kind}" data-id="${esc(a.id)}" ${pos}><div class="activity-text"><div class="activity-name"><span class="activity-shape" aria-hidden="true">${shape(energy)}</span> ${time ? `<b class="card-time">${esc(time)}</b> ` : ''}${esc(nameText(a.name))}${icons} ${isNew}</div>${meta ? `<div class="activity-meta">${meta}</div>` : ''}${movedThisWeek ? `<div class="moved-note">${t('This week only')}</div>` : ''}</div>${controls}</div>`;
 }
 
 // The legend under the week: shape + word, and the logic behind the shapes (client feedback, Nov 2026).
@@ -163,6 +163,7 @@ stackedQuery?.addEventListener?.('change', () => { if (ctx.state) renderWeek(); 
 // The boxes are the same as in the big grid, so dragging, tap-to-place, "Now" and opening an activity all still work.
 const listQuery = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 599px), (max-height: 479px)') : null;
 export const listWeek = () => !!listQuery?.matches;
+let openedOnToday = false;
 listQuery?.addEventListener?.('change', () => { if (ctx.state) renderWeek(); });
 
 export function renderWeek() {
@@ -201,6 +202,13 @@ export function renderWeek() {
     grid.innerHTML = cols.map((c, i) => `<section class="ld${c.isToday ? ' today' : ''}${c.isPast ? ' past' : ''}" aria-label="${esc(`${tDay(c.day)} ${fmtDate(c.date, { month: 'long', day: 'numeric' })}`)}">${dayHead(c)}${PERIODS.map((p, pi) => row(c, p, pi, i)).join('')}</section>`).join('');
     grid.querySelectorAll('[role="gridcell"]').forEach((el) => el.removeAttribute('role'));
     grid.querySelectorAll('.slot').forEach((el) => { el.dataset.free = t('Free'); });
+    // When the planner opens on a phone, today is brought to the top (it was 3 screens down on a Thursday).
+    // Once per opening, never while the welcome or the tour is showing, and not when today is the first day.
+    if (!openedOnToday && ctx.weekOffset === 0 && ctx.state.settings.tutorialDone && !$('modalRoot')?.innerHTML.trim()) {
+      openedOnToday = true;
+      const today = grid.querySelector('.ld.today');
+      if (today && today.previousElementSibling) requestAnimationFrame(() => { today.scrollIntoView({ block: 'start' }); window.scrollBy(0, -10); });
+    }
   } else if (stackedWeek()) {
     // Phone (v0.14, Dec 2 2026): the whole week on one screen, like a small paper calendar turned on its side:
     // one row per day, Morning / Afternoon / Evening as three columns. Before, each day filled a whole screen and
@@ -394,7 +402,7 @@ export function openSplit(opts = {}) {
   const baseId = card ? (card.a.activityId || '') : opts.activityId || lib[0]?.id;
   const baseName = card ? card.a.name.replace(/\s*\d+\/\d+.*$/, '').replace(/\s*\(part\)$/i, '') : '';
   const meal = /meal|repas/i.test(card?.a.name || ctx.state.library.find((a) => a.id === baseId)?.name || '');
-  const select = card ? `<p><b>${shape(card.a.energy)} ${esc(card.a.name)}</b> · ${where(card.d, card.p)}</p>`
+  const select = card ? `<p><b>${shape(card.a.energy)} ${esc(nameText(card.a.name))}</b> · ${where(card.d, card.p)}</p>`
     : `<div class="field"><label for="splitBase">${t('Task')}</label><select id="splitBase" name="base">${lib.map((a) => `<option value="${esc(a.id)}" ${a.id === baseId ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>`;
   showModal(t('Split into parts'), `<p class="muted">${t('Big tasks are easier in small parts on different days. Each part gets its own card.')}</p>
     ${select}

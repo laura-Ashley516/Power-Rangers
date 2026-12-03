@@ -10,7 +10,7 @@ import { openAppointmentCard } from './ui-appointment.js';
 import { $, esc, shape, shapeText, energyLabel, toast, showModal, showPanelModal, closeModal, energyPicker, orderedDays, dayName, currentPeriodIndex } from './ui-kit.js';
 import { placeInto, openSplit } from './ui-week.js';
 import { iconFor, ICON_CHOICES, drawing } from './icons.js';
-import { t, tDay, tPeriod, tPeriodHours, where, clock } from './i18n.js';
+import { t, tDay, tPeriod, tPeriodHours, where, clock, nameText } from './i18n.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const days = () => orderedDays(ctx.state.settings.weekStart);
@@ -32,7 +32,7 @@ export function renderLibrary() {
   // ("Add to the week") and the rarer ones (split, edit, delete) folded under "More", so Delete is never the
   // loudest thing on the page.
   const meta = (a) => [`<span class="lib-energy e-${esc(a.energy)}">${shape(a.energy)} ${energyLabel(a.energy)}</span>`, a.duration ? `<span>${a.duration} min</span>` : '', weekly.has(a.id) ? `<span>${t('in your week every week')}</span>` : '', a.steps?.length && ctx.state.settings.showSteps !== false ? `<span>${t('{n} steps', { n: a.steps.length })}</span>` : ''].filter(Boolean).join(' ');
-  $('libraryList').innerHTML = ctx.state.library.map((a) => `<article class="library-item ${esc(a.energy)}"><span class="lib-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span><div class="lib-body"><h4>${esc(a.name)}</h4><p class="lib-meta">${meta(a)}</p>${a.note ? `<p class="lib-note">${esc(a.note)}</p>` : ''}</div><div class="lib-actions"><button class="small primary-soft" data-add-to-schedule="${esc(a.id)}">${t('Add to the week')}</button><details class="lib-more"><summary aria-label="${esc(t('More for {name}', { name: a.name }))}"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg><span>${t('More')}</span></summary><div class="lib-more-items"><button class="small" data-edit-library="${esc(a.id)}">${t('Edit')}</button><button class="small" data-split-library="${esc(a.id)}">${t('Split into parts')}</button>${weekly.has(a.id) ? '' : `<button class="small danger" data-delete-library="${esc(a.id)}">${t('Delete')}</button>`}</div></details></div></article>`).join('') || `<p>${t('No activities yet. Create one to get started.')}</p>`;
+  $('libraryList').innerHTML = ctx.state.library.map((a) => `<article class="library-item ${esc(a.energy)}"><span class="lib-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span><div class="lib-body"><h4>${esc(nameText(a.name))}</h4><p class="lib-meta">${meta(a)}</p>${a.note ? `<p class="lib-note">${esc(a.note)}</p>` : ''}</div><div class="lib-actions"><button class="small primary-soft" data-add-to-schedule="${esc(a.id)}">${t('Add to the week')}</button><details class="lib-more"><summary aria-label="${esc(t('More for {name}', { name: nameText(a.name) }))}"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg><span>${t('More')}</span></summary><div class="lib-more-items"><button class="small" data-edit-library="${esc(a.id)}">${t('Edit')}</button><button class="small" data-split-library="${esc(a.id)}">${t('Split into parts')}</button>${weekly.has(a.id) ? '' : `<button class="small danger" data-delete-library="${esc(a.id)}">${t('Delete')}</button>`}</div></details></div></article>`).join('') || `<p>${t('No activities yet. Create one to get started.')}</p>`;
 }
 
 export function scheduleFromLibrary(activityId, day, period, opts) { placeInto('library', activityId, day, period, opts); }
@@ -217,7 +217,7 @@ export function openCardMenu(id) {
   const { a, d, p } = found;
   const usual = a.seriesId ? ctx.state.series?.[a.seriesId] : null;
   const weekly = !!usual;
-  showModal(`<span class="title-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span> ${shape(a.energy)} ${esc(a.name)}`, `<p class="muted">${esc(where(d, p))}${a.time ? ` · ${esc(clock(a.time))}` : ''}${weekly && (usual.day !== d || usual.period !== p) ? ` · ${t('this week only (usually {where})', { where: where(usual.day, usual.period) })}` : ''}</p>${a.steps?.length && ctx.state.settings.showSteps !== false ? `<p style="margin-top:6px">${t('Steps to remember')}: ${a.steps.map(esc).join(' · ')}</p>` : ''}
+  showModal(`<span class="title-icon e-${esc(a.energy)}" aria-hidden="true">${iconFor(a)}</span> ${shape(a.energy)} ${esc(nameText(a.name))}`, `<p class="muted">${esc(where(d, p))}${a.time ? ` · ${esc(clock(a.time))}` : ''}${weekly && (usual.day !== d || usual.period !== p) ? ` · ${t('this week only (usually {where})', { where: where(usual.day, usual.period) })}` : ''}</p>${a.steps?.length && ctx.state.settings.showSteps !== false ? `<p style="margin-top:6px">${t('Steps to remember')}: ${a.steps.map(esc).join(' · ')}</p>` : ''}
     <div class="row" style="margin:10px 0 4px">${isAppointment(a, ctx.state.library) ? `<button type="button" class="primary" id="openApCard">${t('Appointment card: questions and what to bring')}</button>` : ''}<button type="button" id="splitCard">${t('Split into parts')}</button></div>
     <div class="setting-row"><label for="fWeekly"><strong>${t('Every week')}</strong><p class="muted">${weekly ? t('On: it comes back every week on {where}. Untick to keep it only this week.', { where: where(usual.day, usual.period) }) : t('Off: only this week. Tick to repeat it every week in this place.')}</p></label><input id="fWeekly" name="weekly" type="checkbox" ${weekly ? 'checked' : ''} ${box}></div>
     <div style="margin-top:12px">${energyPicker('energy', a.energy, t('Energy and colour'))}</div>
@@ -263,7 +263,7 @@ export function handleLibraryClick(e) {
   if (add) {
     const a = ctx.state.library.find((x) => x.id === add.dataset.addToSchedule);
     if (a) {
-      showModal(t('Add {name} to the week', { name: esc(a.name) }), whenFields(days()[0], 'Morning') + repeatField(false), (fd) => {
+      showModal(t('Add {name} to the week', { name: esc(nameText(a.name)) }), whenFields(days()[0], 'Morning') + repeatField(false), (fd) => {
         if (!fd.get('day')) change({ type: 'addLeftover', item: { ...a, fixed: false, id: uid(), activityId: a.id } });
         else scheduleFromLibrary(a.id, fd.get('day'), periodFor(fd), { everyWeek: fd.has('fixed'), time: readTime(fd) });
       }, { submitLabel: t('Add') });

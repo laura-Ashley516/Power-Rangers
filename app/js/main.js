@@ -19,7 +19,7 @@ import { openVoiceModal } from './voice/recorder.js';
 import { renderVoiceView, renderBanner, handleVoiceClick, processAll, updateCount, refreshWaiting } from './voice/inbox.js';
 import { preload, onStatus, setGpu } from './voice/transcribe.js';
 import { onNotesChanged } from './voice/notes.js';
-import { t, tDay, dayInText, setLang, translatePage, fmtDate, fmtTime, tPeriod, clock, periodHours, thisPeriod } from './i18n.js';
+import { t, tDay, dayInText, setLang, translatePage, fmtDate, fmtTime, tPeriod, clock, periodHours, thisPeriod, nameText } from './i18n.js';
 import { startReminders, checkReminders, redrawReminder, appRemindersOn } from './reminders.js';
 import { initWakeWord, setWakeWord, redrawWakeSwitch } from './voice/wakeword.js';
 import { openPhoto } from './photo.js';
@@ -146,9 +146,9 @@ function updateClock() {
   const mins = now.getHours() * 60 + now.getMinutes();
   const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
   const nowItems = p ? (today?.[p] || []).filter((a) => !a.time || (toMin(a.time) <= mins && mins < toMin(a.time) + (a.duration || 60))) : [];
-  const nowHtml = nowItems.length ? `${t('Now:')} <b>${esc(nowItems.map((a) => a.name).join(', '))}</b>` : '';
+  const nowHtml = nowItems.length ? `${t('Now:')} <b>${esc(nowItems.map((a) => nameText(a.name)).join(', '))}</b>` : '';
   const nextHtml = next
-    ? `${t('Next:')} <b>${esc(next.a.name)} ${next.a.time ? esc(t('at {time}', { time: clock(next.a.time) })) : esc(next.period === p ? '' : thisPeriod(next.period))}</b>`
+    ? `${t('Next:')} <b>${esc(nameText(next.a.name))} ${next.a.time ? esc(t('at {time}', { time: clock(next.a.time) })) : esc(next.period === p ? '' : thisPeriod(next.period))}</b>`
     : nowItems.length ? '' : t('Nothing else planned today');
   // Outside the three times of day, a quiet word instead of nothing (critique Nov 30): "Night" after 10 pm,
   // "Early morning" before 9 am.
@@ -185,6 +185,7 @@ export function showView(name) {
   if (name === 'daily') { setLayout('day'); name = 'weekly'; }
   document.querySelectorAll('.view').forEach((v) => v.classList.add('hidden'));
   $(name + 'View').classList.remove('hidden');
+  document.body.dataset.view = name; // a phone shows the two big top buttons on the Week only (Dec 3 2026)
   document.querySelectorAll('.navbtn').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   if (name !== 'weekly' && ctx.placing) cancelPlacing();
   if (name === 'weekly') { renderWeek(); renderDaily(); }

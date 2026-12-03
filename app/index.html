@@ -85,7 +85,7 @@
   <div class="week-wrap-calm">
     <!-- "My activities" box: ALWAYS visible. Dragging from it into the calendar is a core client requirement (decision 27). -->
     <aside class="palette" id="palette" aria-labelledby="paletteTitle">
-      <div class="palette-strip"><div class="palette-head"><h3 id="paletteTitle">My activities</h3><p>Drag one into a day, or tap it, then tap a time of day.</p></div><div id="paletteTiles" class="palette-groups"></div></div>
+      <div class="palette-strip"><div class="palette-head"><h3 id="paletteTitle">My activities</h3><p>Tap one, then tap a time of day. You can also drag it.</p></div><div id="paletteTiles" class="palette-groups"></div></div>
     </aside>
     <div class="week-main">
       <div id="copyOffer" class="copy-offer hidden" role="region" aria-label="Start from last week"></div>
@@ -109,7 +109,7 @@
   <div id="libraryList" class="library-list"></div>
 </section>
 <section id="voiceView" class="view hidden">
-  <div class="viewhead"><div><h2>Voice notes</h2><p>Notes recorded on this iPad or on the reminder device. They are understood by themselves on this device; nothing is sent online.</p></div><div class="row"><button class="primary" id="voiceRecordBtn2"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Record a note</span></button></div></div>
+  <div class="viewhead"><div><h2>Voice notes</h2><p>Your voice notes, from here or the reminder device. Nothing is sent online.</p></div><div class="row"><button class="primary" id="voiceRecordBtn2"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Record a note</span></button></div></div>
   <div id="voiceProgress" class="notice hidden" role="status" aria-live="polite"></div>
   <div class="panel"><h3>Waiting for your OK</h3><p class="muted">What I understood from your voice notes. Nothing changes until you press “Yes, do it”.</p><div id="confirmList"></div></div>
   <div class="two-col">
@@ -139,7 +139,7 @@
 <section id="settingsView" class="view hidden">
   <div class="viewhead"><div><h2>Settings</h2><p>Every change is saved at once. Nothing here can break your planner.</p></div></div>
   <div class="settings">
-  <div class="panel settings-hero"><span class="hero-icon"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></span><div class="hero-text"><h3>Make it mine</h3><p>Five easy questions: text, colours, how you plan, your energy.</p></div><div class="hero-actions"><button class="primary" id="setupBtn" type="button">Make it mine</button><button type="button" id="tutorialBtn">Show the tour</button><button type="button" data-go="guide"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button></div></div>
+  <div class="panel settings-hero"><span class="hero-icon"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></span><div class="hero-text"><h3>Make it mine</h3><p>A few easy questions: text, colours, how you plan, your energy.</p></div><div class="hero-actions"><button class="primary" id="setupBtn" type="button">Start</button><button type="button" id="tutorialBtn">Show the tour</button><button type="button" data-go="guide"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button></div></div>
   <div class="settings-cols">
   <div class="settings-col">
   <div class="panel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg><span>Easy to read</span></h3>
@@ -158,7 +158,7 @@
     <div class="setting-row"><div><strong>High contrast</strong><p>Stronger difference between text, background and borders.</p></div><button id="contrastToggle" class="switch" role="switch" aria-checked="false" aria-label="High contrast"></button></div>
     <div class="text-preview" aria-hidden="true"><span class="preview-label">Preview</span><div class="activity-card yellow"><div class="activity-text"><div class="activity-name"><span class="activity-shape">▲</span> Physiotherapy</div><div class="activity-meta">Friday · Morning</div></div></div></div>
   </div>
-  <div class="panel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Voice</span></h3><div class="setting-row"><div><strong id="wakeTitle">Listen for “Hey Cal”</strong><p id="wakeText">Say “Hey Cal” and a voice note starts. Works only while the planner is open and on screen. Understood on this iPad, nothing is sent online.</p><p id="wakeStatus" class="wake-status" role="status"></p></div><button id="wakeToggle" class="switch" role="switch" aria-checked="false" aria-label="Listen for Hey Cal"></button></div></div>
+  <div class="panel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Voice</span></h3><div class="setting-row"><div><strong id="wakeTitle">Listen for “Hey Cal”</strong><p id="wakeText">Say “Hey Cal” to start a voice note, while the planner is open. Nothing is sent online.</p><p id="wakeStatus" class="wake-status" role="status"></p></div><button id="wakeToggle" class="switch" role="switch" aria-checked="false" aria-label="Listen for Hey Cal"></button></div></div>
   </div>
   <div class="settings-col">
   <div class="panel"><h3 class="set-h"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg><span>My planner</span></h3>

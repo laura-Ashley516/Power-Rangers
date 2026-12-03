@@ -32,6 +32,23 @@ export function t(en, vars) {
   return deviceWords(s);
 }
 
+// Dec 3 2026: the built-in activities ("Walk", "Laundry"…) show in the chosen language. Only their name on screen
+// changes: the saved planner and what goes to the reminder device stay as they are. Names she typed stay as typed.
+const NAME_PAIRS = [
+  ['Walk', 'Marche'], ['Groceries', 'Épicerie'], ['Prepare a meal', 'Préparer un repas'], ['Laundry', 'Lessive'],
+  ['Tidy up', 'Ranger la maison'], ['Medical appointment', 'Rendez-vous médical'], ['Physiotherapy', 'Physiothérapie'],
+  ['Exercise', 'Exercice'], ['See family or a friend', 'Voir un proche'], ['Phone call', 'Appel téléphonique'],
+  ['Hobby', 'Loisir'], ['Rest', 'Repos'], ['Read / relax', 'Lire / se détendre'], ['Church', 'Église'],
+  ['Call family', 'Appeler la famille'], ['Short walk', 'Petite marche'],
+];
+const TO_FR = new Map(NAME_PAIRS.map(([en, fr]) => [en.toLowerCase(), fr]));
+const TO_EN = new Map(NAME_PAIRS.map(([en, fr]) => [fr.toLowerCase(), en]));
+export function nameText(name) {
+  if (!name) return name;
+  const key = String(name).trim().toLowerCase();
+  return (lang === 'fr' ? TO_FR.get(key) : TO_EN.get(key)) || name;
+}
+
 // Dec 3 2026 (public version): the planner was written for her iPad. Opened on a phone or a computer, "this iPad"
 // names what is in the person's hands instead. Texts about the iPad itself ("Safari on iPad", "iPadOS") stay.
 export function deviceKind() {

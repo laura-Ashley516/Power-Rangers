@@ -22,7 +22,7 @@ import { uid } from './store.js';
 import { $, esc, shape, energyLabel, dayName, dateKey, currentPeriodIndex, orderedDays } from './ui-kit.js';
 import { dateForDay, budgetHtml, PERIOD_ICON } from './ui-week.js';
 import { iconFor } from './icons.js';
-import { t, tDay, tPeriod, periodHours, fmtDate, clock } from './i18n.js';
+import { t, tDay, tPeriod, periodHours, fmtDate, clock, nameText } from './i18n.js';
 
 const days = () => orderedDays(ctx.state.settings.weekStart);
 
@@ -54,7 +54,7 @@ function card(a, day, period, i) {
   const label = [a.name, when, energyLabel(e), a.fixed ? t('every week') : '', steps.length ? `${t('Steps to remember')}: ${steps.join(', ')}` : ''].filter(Boolean).join(', ');
   return `<div class="activity-card day-card ${e}" tabindex="0" role="button" draggable="true" aria-label="${esc(label)}" data-card-type="scheduled" data-id="${esc(a.id)}" data-day="${day}" data-period="${period}" data-index="${i}">
     <span class="day-icon e-${e}" aria-hidden="true">${iconFor(a)}</span>
-    <span class="day-text"><span class="day-name-line">${esc(a.name)}</span>${when ? `<span class="day-when">${esc(when)}</span>` : ''}${steps.length ? `<span class="day-steps"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${steps.map(esc).join(' · ')}</span>` : ''}</span>
+    <span class="day-text"><span class="day-name-line">${esc(nameText(a.name))}</span>${when ? `<span class="day-when">${esc(when)}</span>` : ''}${steps.length ? `<span class="day-steps"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${steps.map(esc).join(' · ')}</span>` : ''}</span>
     <span class="day-shape e-word-${e}">${shape(e)}<span class="day-energy">${esc(energyLabel(e))}</span></span></div>`;
 }
 

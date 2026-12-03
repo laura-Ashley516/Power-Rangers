@@ -911,10 +911,30 @@ console.log('\n0.16.0: phone list week, compact top bar, lighter activity cards,
   check('an activity card has one main action; Edit, Split and Delete are in a "More" menu',
     /data-add-to-schedule[\s\S]*<details class="lib-more">[\s\S]*data-edit-library[\s\S]*data-split-library[\s\S]*data-delete-library/.test(lib));
   check('the More menu closes on a tap elsewhere or Escape', /\.lib-more\[open\][\s\S]*d\.open = false/.test(lib));
-  check('the tour has a gliding spotlight, dots, and ends with three ways to start',
-    /tour-spot/.test(tour) && /tour-dots/.test(tour) && /data-end="add"[\s\S]*data-end="practise"[\s\S]*data-end="look"/.test(tour));
+  check('the tour has a gliding spotlight, dots, and ends with two ways to start',
+    /tour-spot/.test(tour) && /tour-dots/.test(tour) && /data-end="add"[\s\S]*data-end="look"/.test(tour));
   check('the tour respects "reduce motion"', /@media \(prefers-reduced-motion: reduce\) \{\s*\.tour-spot, \.tour-dots i \{ transition: none; \}/.test(css));
   check('arrow keys move through the tour', /ArrowRight[\s\S]*ArrowLeft/.test(tour));
+}
+
+console.log('\n0.16.1: shorter first visit, phone review fixes, printing on phones, French activity names (Dec 3 2026)');
+{
+  const fs = await import('node:fs');
+  const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  check('the first visit asks only language, text size and a good day', /firstRun \? allSteps\.filter\(\(st\) => \['lang', 'size', 'energy'\]/.test(src('setup.js')));
+  check('on a phone the tour keeps 3 steps (week, add, feedback)', (src('tutorial.js').match(/phone: true, title/g) || []).length === 3 && /\(!onPhone \|\| st\.phone\)/.test(src('tutorial.js')));
+  check('printing opens inside the tap (no delay), with a hint in Home Screen apps', /try \{ window\.print\(\); \}/.test(src('print.js')) && !/setTimeout\(\(\) => window\.print\(\)/.test(src('print.js')));
+  const i18n = await import('../js/i18n.js');
+  const keepDoc = globalThis.document; globalThis.document = undefined; // an earlier test left a pretend page
+  i18n.setLang('fr');
+  const fr = [i18n.nameText('Walk'), i18n.nameText('laundry'), i18n.nameText('My own thing')];
+  i18n.setLang('en');
+  const en = [i18n.nameText('Marche'), i18n.nameText('Walk')];
+  globalThis.document = keepDoc;
+  check('built-in activity names show in French (and back), names she typed stay', fr[0] === 'Marche' && fr[1] === 'Lessive' && fr[2] === 'My own thing' && en[0] === 'Walk' && en[1] === 'Walk');
+  check('the Home Screen hint waits until the welcome and tour are closed', /const busy = !!document\.querySelector\('\.tour-overlay'\)/.test(src('tutorial.js')));
+  check('on a phone, the two big top buttons show on the Week only', /body\[data-view\]:not\(\[data-view="weekly"\]\) \.top-buttons \{ display: none; \}/.test(css));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

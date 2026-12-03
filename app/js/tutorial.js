@@ -40,8 +40,10 @@ export function renderHomeHint() {
   const el = $('homeHint');
   if (!el) return;
   const s = ctx.state.settings;
-  const show = isIos() && !isStandalone() && s.tutorialDone && !s.homeHintDone;
-  el.innerHTML = show ? `<div class="voice-banner home-hint"><p><strong>${t('Keep your week safe:')}</strong> ${t('put the planner on your Home Screen. It then opens like an app, and your week is kept.')}</p><button type="button" class="primary" data-home-how>${t('Show me how')}</button><button type="button" data-home-done>${t('Not now')}</button></div>` : '';
+  // Never while the welcome or the tour is on screen (two things talking at once, Dec 3 2026).
+  const busy = !!document.querySelector('.tour-overlay') || !!$('modalRoot')?.innerHTML.trim();
+  const show = isIos() && !isStandalone() && s.tutorialDone && !s.homeHintDone && !busy;
+  el.innerHTML = show ? `<div class="voice-banner home-hint"><p><strong>${t('Add the planner to your Home Screen.')}</strong> ${t('It opens like an app and keeps your week.')}</p><button type="button" class="primary" data-home-how>${t('Show me how')}</button><button type="button" data-home-done>${t('Not now')}</button></div>` : '';
 }
 const homeHintDone = () => commit({ ...ctx.state, settings: { ...ctx.state.settings, homeHintDone: true } });
 document.addEventListener('click', (e) => {
@@ -93,15 +95,16 @@ export function maybeStartTutorial({ setLanguage } = {}) {
 // for less motion), dots show how far along it is, and the arrow keys work. The last screen is not a goodbye but
 // three ways to start: add a first activity, practise once together, or look around.
 const TOUR_STEPS = [
-  { el: '#weekGrid, #dayPanel', icon: 'i-cal', title: 'Your week', text: 'Each day has Morning, Afternoon and Evening. The bar under a day fills up as the day gets busier.' },
-  { el: '#palette', icon: 'i-list', title: 'My activities', text: 'The activities you do often. Drag one into a day, or tap it, then tap where it goes.' },
-  { el: '#weeklyAddActivity', icon: 'i-plus', title: 'Add something new', text: 'Type it, say it, or take a photo of an appointment card.' },
-  { el: '#undoBtn', icon: 'i-undo', title: 'Undo', text: 'Made a mistake? Undo puts it back. You cannot break anything.' },
-  { el: '#weekMoreBtn', icon: 'i-search', title: 'Find', text: 'Not sure how to do something? Tap Find, then choose, or type what you want in your own words.' },
-  { el: '.nav-help', icon: 'i-help', title: 'Help', text: 'Help explains everything, and shows this tour again.' },
+  // Dec 3 2026: one short sentence each. On a phone only the three that matter on day one (phone: true).
+  { el: '#weekGrid, #dayPanel', icon: 'i-cal', phone: true, title: 'Your week', text: 'Morning, Afternoon and Evening for each day. The bar shows how full a day is.' },
+  { el: '#palette', icon: 'i-list', title: 'My activities', text: 'Your usual activities. Tap one, then tap where it goes.' },
+  { el: '#weeklyAddActivity', icon: 'i-plus', phone: true, title: 'Add something new', text: 'Type it, say it, or take a photo of an appointment card.' },
+  { el: '#undoBtn', icon: 'i-undo', title: 'Undo', text: 'Undo puts back your last change. You cannot break anything.' },
+  { el: '#weekMoreBtn', icon: 'i-search', title: 'Find', text: 'Not sure how? Tap Find and say what you want.' },
+  { el: '.nav-help', icon: 'i-help', title: 'Help', text: 'Everything explained, and this tour again.' },
   // Dec 3 2026 (public version): where to tell the team what works and what does not.
-  { el: '.navbtn[data-view="settings"]', icon: 'i-chat', title: 'Tell us what you think', text: 'Something does not work, or you have an idea? Settings → Feedback → “Give feedback”. It takes a minute and helps us fix it.' },
-];
+  { el: '.navbtn[data-view="settings"]', icon: 'i-chat', phone: true, title: 'Tell us what you think', text: 'Something wrong, or an idea? Settings → Feedback.' },
+]
 const visible = (el) => !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0 && !el.closest('.hidden');
 const targetOf = (step) => [...document.querySelectorAll(step.el)].find(visible) || null;
 const svg = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -110,7 +113,8 @@ export function startLiveTour() {
   if (document.querySelector('.tour-overlay')) return; // already open (e.g. Help pressed during the first tour)
   closeModal();
   document.querySelector('[data-view="weekly"]')?.click();
-  const steps = TOUR_STEPS.filter((st) => targetOf(st));
+  const onPhone = window.matchMedia('(max-width: 599px), (max-height: 479px)').matches;
+  const steps = TOUR_STEPS.filter((st) => (!onPhone || st.phone) && targetOf(st));
   if (!steps.length) return;
   let i = 0;
   const overlay = document.createElement('div'); // catches taps outside the tip, so the page cannot change mid-tour
@@ -183,6 +187,7 @@ export function startLiveTour() {
     spot.remove();
     tip.remove();
     markDone();
+    renderHomeHint(); // the Home Screen hint may show now that the tour is over
   }
   // The last screen: three ways to start, centred, nothing dimmed behind a button any more.
   function finish() {
@@ -191,10 +196,9 @@ export function startLiveTour() {
     tip.classList.add('tour-end');
     tip.style.top = ''; tip.style.left = '';
     tip.innerHTML = `<span class="tour-badge big">${svg('i-check')}</span><h3 id="tourTitle">${t('You are ready')}</h3>
-      <p class="tour-text">${t('Your planner is set up. Where would you like to start?')}</p>
+      <p class="tour-text">${t('Where would you like to start?')}</p>
       <div class="tour-choices">
         <button type="button" class="primary" data-end="add">${svg('i-plus')}<span>${t('Add my first activity')}</span></button>
-        <button type="button" data-end="practise">${svg('i-check')}<span>${t('Practise once together')}<small>${t('About a minute')}</small></span></button>
         <button type="button" data-end="look">${svg('i-cal')}<span>${t('Look around on my own')}</span></button>
       </div>`;
     tip.querySelector('[data-end="add"]').focus();

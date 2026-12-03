@@ -1276,3 +1276,16 @@ body:not(.team-mode) .team-only { display: none !important; }
   #weekRangeLabel { font-size: .92em; white-space: nowrap; letter-spacing: -.01em; }
   .calendar-toolbar button.round, .week-tools button { min-width: 0; }
 }
+
+/* Phone review (Dec 3 2026) */
+@media (max-width: 599px), (max-height: 479px) {
+  /* The two big buttons only on the Week; other pages have their own (Record a note, New activity). */
+  body[data-view]:not([data-view="weekly"]) .top-buttons { display: none; }
+  body[data-view]:not([data-view="weekly"]) .topbar { padding-bottom: 8px; }
+}
+@media (max-width: 599px) {
+  /* Settings: the words above a full-width list, so nothing is squeezed or cut. */
+  .settings .setting-row:has(> select), .settings .setting-row:has(> div > select) { flex-direction: column; align-items: stretch; gap: 8px; }
+  .settings .setting-row:has(> select) > select { width: 100%; max-width: none; }
+}
+html[lang="fr"] .ld-row { grid-template-columns: 8.3em minmax(0, 1fr); } /* "Après-midi" on one line */
